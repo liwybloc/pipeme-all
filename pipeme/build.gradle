@@ -17,6 +17,8 @@ plugins {
 
 apply plugin: 'org.spongepowered.mixin'
 
+evaluationDependsOn(':pipeme-core')
+
 group = mod_group_id
 version = mod_version
 
@@ -287,8 +289,6 @@ if (providers.gradleProperty('withFtbTeams').isPresent()) {
     }
 }
 
-
-configurations.testCompileOnly.extendsFrom(configurations.compileOnly)
 tasks.register('routingTest', JavaExec) {
     dependsOn testClasses, ':pipeme-core:classes'
     classpath = sourceSets.test.runtimeClasspath
@@ -307,7 +307,7 @@ check.dependsOn infinityTransferTest
 
 [visualRoutingTest: 'VisualRoutingTests', channelTransferTest: 'ChannelTransferTests'].each { taskName, testClass ->
     def testTask = tasks.register(taskName, JavaExec) {
-        dependsOn testClasses
+        dependsOn testClasses, ':pipeme-core:classes'
         classpath = sourceSets.test.runtimeClasspath
         mainClass = 'me.lilyorb.pipeme.network.' + testClass
         enableAssertions = true
