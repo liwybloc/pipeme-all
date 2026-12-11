@@ -1,0 +1,6 @@
+{
+  "parent": "pipeme:block/destination",
+  "textures": {
+    "pipe": "pipeme:block/pipe_body_ephemeral"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "pipeme:block/wireless_core",
+  "textures": {
+    "pipe": "pipeme:block/pipe_body_ephemeral",
+    "tier": "pipeme:block/diamond_pipe_ephemeral"
+  }
+}

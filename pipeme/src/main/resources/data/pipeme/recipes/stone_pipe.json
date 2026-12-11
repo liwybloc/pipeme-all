@@ -1,0 +1,44 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "PUP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "type": "forge:difference",
+      "base": {
+        "type": "forge:difference",
+        "base": {
+          "item": "pipeme:pipe"
+        },
+        "subtracted": {
+          "type": "forge:partial_nbt",
+          "item": "pipeme:pipe",
+          "nbt": {
+            "BlockStateTag": {
+              "variant": "ephemeral"
+            }
+          }
+        }
+      },
+      "subtracted": {
+        "type": "forge:partial_nbt",
+        "item": "pipeme:pipe",
+        "nbt": {
+          "BlockStateTag": {
+            "variant": "functional"
+          }
+        }
+      }
+    },
+    "U": {
+      "item": "pipeme:stone_upgrade"
+    }
+  },
+  "result": {
+    "item": "pipeme:stone_pipe",
+    "count": 8
+  }
+}

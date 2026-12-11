@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "pipez:gas_pipe",
+      "required": false
+    },
+    {
+      "id": "pipez:universal_pipe",
+      "required": false
+    },
+    {
+      "id": "mekanism:basic_pressurized_tube",
+      "required": false
+    },
+    {
+      "id": "mekanism:advanced_pressurized_tube",
+      "required": false
+    },
+    {
+      "id": "mekanism:elite_pressurized_tube",
+      "required": false
+    },
+    {
+      "id": "mekanism:ultimate_pressurized_tube",
+      "required": false
+    }
+  ]
+}

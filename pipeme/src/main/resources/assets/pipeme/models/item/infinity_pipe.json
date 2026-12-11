@@ -1,0 +1,17 @@
+{
+  "parent": "pipeme:block/infinity_pipe_inventory",
+  "overrides": [
+    {
+      "predicate": {
+        "pipeme:variant": 1
+      },
+      "model": "pipeme:item/infinity_pipe_ephemeral"
+    },
+    {
+      "predicate": {
+        "pipeme:variant": 2
+      },
+      "model": "pipeme:item/infinity_pipe_functional"
+    }
+  ]
+}

@@ -1,0 +1,559 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_core"
+      }
+    },
+    {
+      "when": {
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_core_ephemeral"
+      }
+    },
+    {
+      "when": {
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_core_functional"
+      }
+    },
+    {
+      "when": {
+        "down": "connected",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "connected",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_ephemeral",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "connected",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_functional",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "provider",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "provider",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_ephemeral",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "provider",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_functional",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "up": "connected",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "up": "connected",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_ephemeral",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "up": "connected",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_functional",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "up": "provider",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "up": "provider",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_ephemeral",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "up": "provider",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_functional",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "north": "connected",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm"
+      }
+    },
+    {
+      "when": {
+        "north": "connected",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_ephemeral"
+      }
+    },
+    {
+      "when": {
+        "north": "connected",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_functional"
+      }
+    },
+    {
+      "when": {
+        "north": "provider",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider"
+      }
+    },
+    {
+      "when": {
+        "north": "provider",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_ephemeral"
+      }
+    },
+    {
+      "when": {
+        "north": "provider",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_functional"
+      }
+    },
+    {
+      "when": {
+        "south": "connected",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "connected",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_ephemeral",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "connected",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_functional",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "provider",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "provider",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_ephemeral",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "provider",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_functional",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "connected",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "connected",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_ephemeral",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "connected",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_functional",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "provider",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "provider",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_ephemeral",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "provider",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_functional",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "east": "connected",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "connected",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_ephemeral",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "connected",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_arm_functional",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "provider",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "provider",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_ephemeral",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "provider",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_provider_functional",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "down": "destination",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "destination",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_ephemeral",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "destination",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_functional",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "up": "destination",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "up": "destination",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_ephemeral",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "up": "destination",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_functional",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "north": "destination",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination"
+      }
+    },
+    {
+      "when": {
+        "north": "destination",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_ephemeral"
+      }
+    },
+    {
+      "when": {
+        "north": "destination",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_functional"
+      }
+    },
+    {
+      "when": {
+        "south": "destination",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "destination",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_ephemeral",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "destination",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_functional",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "destination",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "destination",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_ephemeral",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "destination",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_functional",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "east": "destination",
+        "variant": "normal"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "destination",
+        "variant": "ephemeral"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_ephemeral",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "destination",
+        "variant": "functional"
+      },
+      "apply": {
+        "model": "pipeme:block/wireless_infinity_pipe_destination_functional",
+        "y": 90
+      }
+    }
+  ]
+}

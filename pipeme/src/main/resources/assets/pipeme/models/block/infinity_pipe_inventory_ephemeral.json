@@ -1,0 +1,7 @@
+{
+  "parent": "pipeme:block/pipe",
+  "textures": {
+    "pipe": "pipeme:block/pipe_body_ephemeral",
+    "tier": "pipeme:block/infinity_pipe_ephemeral"
+  }
+}

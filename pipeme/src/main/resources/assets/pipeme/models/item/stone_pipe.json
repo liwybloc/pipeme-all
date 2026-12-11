@@ -1,0 +1,17 @@
+{
+  "parent": "pipeme:block/stone_pipe_inventory",
+  "overrides": [
+    {
+      "predicate": {
+        "pipeme:variant": 1
+      },
+      "model": "pipeme:item/stone_pipe_ephemeral"
+    },
+    {
+      "predicate": {
+        "pipeme:variant": 2
+      },
+      "model": "pipeme:item/stone_pipe_functional"
+    }
+  ]
+}

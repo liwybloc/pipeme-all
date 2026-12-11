@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "PUP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "type": "forge:partial_nbt",
+      "item": "pipeme:wireless_nether_star_pipe",
+      "nbt": {
+        "BlockStateTag": {
+          "variant": "functional"
+        }
+      }
+    },
+    "U": {
+      "item": "pipeme:infinity_upgrade"
+    }
+  },
+  "result": {
+    "item": "pipeme:wireless_infinity_pipe",
+    "count": 8,
+    "nbt": {
+      "BlockStateTag": {
+        "variant": "functional"
+      }
+    }
+  },
+  "conditions": [
+    {
+      "type": "pipeme:infinity_enabled"
+    }
+  ]
+}

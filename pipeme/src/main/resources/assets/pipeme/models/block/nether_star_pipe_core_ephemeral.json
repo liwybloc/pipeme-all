@@ -1,0 +1,7 @@
+{
+  "parent": "pipeme:block/core",
+  "textures": {
+    "pipe": "pipeme:block/pipe_body_ephemeral",
+    "tier": "pipeme:block/nether_star_pipe_ephemeral"
+  }
+}

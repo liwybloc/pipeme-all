@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "PUP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "type": "forge:partial_nbt",
+      "item": "pipeme:wireless_iron_pipe",
+      "nbt": {
+        "BlockStateTag": {
+          "variant": "ephemeral"
+        }
+      }
+    },
+    "U": {
+      "item": "pipeme:gold_upgrade"
+    }
+  },
+  "result": {
+    "item": "pipeme:wireless_gold_pipe",
+    "count": 8,
+    "nbt": {
+      "BlockStateTag": {
+        "variant": "ephemeral"
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "PUP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "type": "forge:partial_nbt",
+      "item": "pipeme:diamond_pipe",
+      "nbt": {
+        "BlockStateTag": {
+          "variant": "functional"
+        }
+      }
+    },
+    "U": {
+      "item": "pipeme:netherite_upgrade"
+    }
+  },
+  "result": {
+    "item": "pipeme:netherite_pipe",
+    "count": 8,
+    "nbt": {
+      "BlockStateTag": {
+        "variant": "functional"
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "pipeme:wireless_copper_pipe",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "pipeme:wireless_copper_pipe",
+              "properties": [
+                "variant"
+              ],
+              "conditions": [
+                {
+                  "condition": "minecraft:inverted",
+                  "term": {
+                    "condition": "minecraft:block_state_property",
+                    "block": "pipeme:wireless_copper_pipe",
+                    "properties": {
+                      "variant": "normal"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

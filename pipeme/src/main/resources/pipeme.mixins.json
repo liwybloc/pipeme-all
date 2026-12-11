@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "me.lilyorb.pipeme.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "pipeme.refmap.json",
+  "mixins": [
+    "BlockEntityMixin",
+    "ItemStackHandlerMixin",
+    "EnergyStorageMixin",
+    "FluidTankMixin",
+    "MekanismContentsMixin",
+    "MekanismFluidTankMixin"
+  ],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

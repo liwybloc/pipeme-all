@@ -1,0 +1,6 @@
+{
+  "parent": "pipeme:block/wireless_destination",
+  "textures": {
+    "pipe": "pipeme:block/pipe_body"
+  }
+}

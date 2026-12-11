@@ -1,0 +1,17 @@
+{
+  "parent": "pipeme:block/energy_pipe",
+  "overrides": [
+    {
+      "predicate": {
+        "pipeme:variant": 1
+      },
+      "model": "pipeme:item/energy_pipe_ephemeral"
+    },
+    {
+      "predicate": {
+        "pipeme:variant": 2
+      },
+      "model": "pipeme:item/energy_pipe_functional"
+    }
+  ]
+}

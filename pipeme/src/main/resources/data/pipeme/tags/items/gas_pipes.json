@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "pipeme:gas_pipe",
+      "required": false
+    }
+  ]
+}

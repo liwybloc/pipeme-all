@@ -1,0 +1,7 @@
+{
+  "parent": "pipeme:block/wireless_inventory_base",
+  "textures": {
+    "pipe": "pipeme:block/pipe_body_functional",
+    "tier": "pipeme:block/fluid_pipe_functional"
+  }
+}

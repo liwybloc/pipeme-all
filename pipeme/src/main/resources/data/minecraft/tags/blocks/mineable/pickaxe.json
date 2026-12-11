@@ -1,0 +1,37 @@
+{
+  "replace": false,
+  "values": [
+    "pipeme:item_pipe",
+    "pipeme:fluid_pipe",
+    "pipeme:energy_pipe",
+    {
+      "id": "pipeme:gas_pipe",
+      "required": false
+    },
+    "pipeme:wireless_item_pipe",
+    "pipeme:wireless_fluid_pipe",
+    "pipeme:wireless_energy_pipe",
+    {
+      "id": "pipeme:wireless_gas_pipe",
+      "required": false
+    },
+    "pipeme:pipe",
+    "pipeme:wireless_pipe",
+    "pipeme:stone_pipe",
+    "pipeme:wireless_stone_pipe",
+    "pipeme:copper_pipe",
+    "pipeme:wireless_copper_pipe",
+    "pipeme:iron_pipe",
+    "pipeme:wireless_iron_pipe",
+    "pipeme:gold_pipe",
+    "pipeme:wireless_gold_pipe",
+    "pipeme:diamond_pipe",
+    "pipeme:wireless_diamond_pipe",
+    "pipeme:netherite_pipe",
+    "pipeme:wireless_netherite_pipe",
+    "pipeme:nether_star_pipe",
+    "pipeme:wireless_nether_star_pipe",
+    "pipeme:infinity_pipe",
+    "pipeme:wireless_infinity_pipe"
+  ]
+}

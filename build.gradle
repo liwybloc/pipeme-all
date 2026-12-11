@@ -1,0 +1,7 @@
+plugins {
+    id 'base'
+    id 'net.minecraftforge.gradle' version '[6.0.16,6.2)' apply false
+}
+
+tasks.named('assemble') { dependsOn ':pipeme-core:assemble', ':pipeme:assemble' }
+tasks.named('check') { dependsOn ':pipeme-core:check', ':pipeme:check' }

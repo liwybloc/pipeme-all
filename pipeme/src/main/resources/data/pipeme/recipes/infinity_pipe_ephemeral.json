@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "PCP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "pipeme:infinity_pipe"
+    },
+    "C": {
+      "item": "minecraft:phantom_membrane"
+    }
+  },
+  "result": {
+    "item": "pipeme:infinity_pipe",
+    "count": 8,
+    "nbt": {
+      "BlockStateTag": {
+        "variant": "ephemeral"
+      }
+    }
+  },
+  "conditions": [
+    {
+      "type": "pipeme:infinity_enabled"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "PCP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "pipeme:diamond_pipe"
+    },
+    "C": {
+      "item": "minecraft:phantom_membrane"
+    }
+  },
+  "result": {
+    "item": "pipeme:diamond_pipe",
+    "count": 8,
+    "nbt": {
+      "BlockStateTag": {
+        "variant": "ephemeral"
+      }
+    }
+  }
+}

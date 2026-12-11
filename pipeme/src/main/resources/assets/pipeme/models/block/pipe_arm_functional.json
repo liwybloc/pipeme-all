@@ -1,0 +1,6 @@
+{
+  "parent": "pipeme:block/arm",
+  "textures": {
+    "pipe": "pipeme:block/pipe_body_functional"
+  }
+}

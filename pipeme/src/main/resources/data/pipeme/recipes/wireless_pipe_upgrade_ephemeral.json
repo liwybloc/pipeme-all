@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "EPE",
+    "PDP",
+    "EPE"
+  ],
+  "key": {
+    "E": {
+      "item": "minecraft:ender_pearl"
+    },
+    "P": {
+      "type": "forge:partial_nbt",
+      "item": "pipeme:pipe",
+      "nbt": {
+        "BlockStateTag": {
+          "variant": "ephemeral"
+        }
+      }
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    }
+  },
+  "result": {
+    "item": "pipeme:wireless_pipe",
+    "nbt": {
+      "BlockStateTag": {
+        "variant": "ephemeral"
+      }
+    }
+  }
+}

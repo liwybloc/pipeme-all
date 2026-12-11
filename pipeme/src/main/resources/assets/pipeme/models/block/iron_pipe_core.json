@@ -1,0 +1,7 @@
+{
+  "parent": "pipeme:block/core",
+  "textures": {
+    "pipe": "pipeme:block/pipe_body",
+    "tier": "pipeme:block/iron_pipe"
+  }
+}

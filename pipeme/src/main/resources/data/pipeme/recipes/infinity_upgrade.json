@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "result": {
+    "item": "pipeme:infinity_upgrade",
+    "count": 32
+  },
+  "conditions": [
+    {
+      "type": "pipeme:infinity_enabled"
+    }
+  ],
+  "pattern": [
+    " N ",
+    "NUN",
+    " E "
+  ],
+  "key": {
+    "N": {
+      "item": "minecraft:netherite_block"
+    },
+    "U": {
+      "item": "minecraft:lever"
+    },
+    "E": {
+      "item": "minecraft:dragon_egg"
+    }
+  }
+}

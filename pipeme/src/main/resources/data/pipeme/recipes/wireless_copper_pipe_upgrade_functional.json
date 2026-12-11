@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "PUP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "type": "forge:partial_nbt",
+      "item": "pipeme:wireless_stone_pipe",
+      "nbt": {
+        "BlockStateTag": {
+          "variant": "functional"
+        }
+      }
+    },
+    "U": {
+      "item": "pipeme:copper_upgrade"
+    }
+  },
+  "result": {
+    "item": "pipeme:wireless_copper_pipe",
+    "count": 8,
+    "nbt": {
+      "BlockStateTag": {
+        "variant": "functional"
+      }
+    }
+  }
+}
