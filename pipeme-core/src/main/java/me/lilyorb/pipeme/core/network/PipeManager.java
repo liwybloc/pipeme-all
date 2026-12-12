@@ -1,7 +1,8 @@
-package me.lilyorb.pipeme.network;
+package me.lilyorb.pipeme.core.network;
 
 import me.lilyorb.pipeme.core.routing.VisualRouting;
 
+import me.lilyorb.pipeme.core.network.PipeSavedData;
 import me.lilyorb.pipeme.core.network.PipeGraph;
 import me.lilyorb.pipeme.core.network.PipeState;
 import me.lilyorb.pipeme.core.network.PackedPosition;
@@ -20,16 +21,16 @@ import me.lilyorb.pipeme.core.routing.VisualSync;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.*;
-import me.lilyorb.pipeme.PipeConfig;
-import me.lilyorb.pipeme.PipeMe;
+import me.lilyorb.pipeme.core.PipeConfig;
+import me.lilyorb.pipeme.core.block.BasePipeBlock;
+import me.lilyorb.pipeme.core.item.WrenchState;
+import me.lilyorb.pipeme.core.transport.ResourceKind;
+import me.lilyorb.pipeme.core.transport.PipeRate;
 import me.lilyorb.pipeme.core.wireless.WirelessFabric;
-import me.lilyorb.pipeme.wireless.WirelessPipeEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
-import me.lilyorb.pipeme.block.PipeBlock;
-import me.lilyorb.pipeme.transport.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -50,10 +51,17 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     private static final ResourceFilter UNFILTERED = new ResourceFilter();
     private static final Direction[] DIRECTIONS = Direction.values();
-    private static final ResourceType[] TYPES = ResourceType.values();
+    private static PipePlatform platform;
+    private static ResourceKind[] TYPES;
+    public static void configure(final PipePlatform value) {
+        if (platform != null) throw new IllegalStateException("Pipe platform already configured");
+        platform = java.util.Objects.requireNonNull(value);
+        TYPES = platform.kinds();
+    }
+    public static PipePlatform platform() { return platform; }
     private final ServerLevel level;
     private final PipeSavedData data;
-    private final PipeGraph graph = new PipeGraph(this, ResourceType.values());
+    private final PipeGraph graph = new PipeGraph(this, TYPES);
     private final EndpointRegistry<Endpoint> endpoints = new EndpointRegistry<>(24);
     private final Int2ObjectOpenHashMap<Probe> probes = new Int2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<LongOpenHashSet> chunks = new Long2ObjectOpenHashMap<>();
@@ -112,26 +120,26 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         final PipeSavedData.Face saved = this.data.face(position.asLong(), face, false);
         if (saved == null || saved.tier == 0) return ItemStack.EMPTY;
         if (!saved.upgrade.isEmpty()) return saved.upgrade.copyWithCount(1);
-        return PipeMe.UPGRADES.get(PipeTier.fromId(saved.tier)).get().getDefaultInstance();
+        return platform.upgradeStack(saved.tier);
     }
 
     public void upgradeStack(final BlockPos position, final int face, final ItemStack stack) {
-        if (!stack.isEmpty() && !(stack.getItem() instanceof me.lilyorb.pipeme.item.PipeUpgrade)) throw new IllegalArgumentException("Expected a pipe upgrade");
+        if (!stack.isEmpty() && !(platform.upgradeTier(stack) >= 0)) throw new IllegalArgumentException("Expected a pipe upgrade");
         final int pipe = this.graph.index(position.asLong());
         final Endpoint endpoint = pipe < 0 ? null : this.endpoints.get(pipe * 24 + face * 4 + this.graph.type(pipe).ordinal());
         if (endpoint != null) endpoint.persist();
         final PipeSavedData.Face saved = this.data.face(position.asLong(), face, true);
-        saved.tier = stack.getItem() instanceof final me.lilyorb.pipeme.item.PipeUpgrade item ? item.tier().ordinal() : 0;
+        saved.tier = stack.isEmpty() ? 0 : platform.upgradeTier(stack);
         saved.upgrade = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
         this.data.setDirty();
         this.refresh.add(position.asLong());
         this.nudge(position);
     }
 
-    public PipeTier upgrade(final BlockPos position, final int face, final PipeTier tier) {
+    public PipeRate upgrade(final BlockPos position, final int face, final PipeRate tier) {
         final PipeSavedData.Face saved = this.data.face(position.asLong(), face, true);
-        final PipeTier old = PipeTier.fromId(saved.tier);
-        if (old != tier) this.upgradeStack(position,face,tier == PipeTier.NONE ? ItemStack.EMPTY : PipeMe.UPGRADES.get(tier).get().getDefaultInstance());
+        final PipeRate old = platform.rate(saved.tier);
+        if (old != tier) this.upgradeStack(position,face,tier == platform.rate(0) ? ItemStack.EMPTY : platform.upgradeStack(tier.ordinal()));
         return old;
     }
 
@@ -147,9 +155,9 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         if (!this.ticking) this.drainNotifications();
     }
 
-    public static void refund(final Player player, final PipeTier tier) {
-        if (tier == PipeTier.NONE) return;
-        final ItemStack stack = PipeMe.UPGRADES.get(tier).get().getDefaultInstance();
+    public static void refund(final Player player, final PipeRate tier) {
+        if (tier == platform.rate(0)) return;
+        final ItemStack stack = platform.upgradeStack(tier.ordinal());
         if (!player.getInventory().add(stack)) player.drop(stack, false);
     }
 
@@ -178,7 +186,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             }
             if (endpoint.destination && !this.transferring) this.wake(endpoint.network);
         }
-        if (!this.ticking) this.drainNotifications();
+        if (!this.ticking && !platform.deferImmediateStorage(storage)) this.drainNotifications();
     }
 
     private void index(final Endpoint endpoint, final Object storage) {
@@ -223,7 +231,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         final int config = this.data.configuration(pos);
         final int mode = (config >>> (face * 2)) & 3;
         final BlockPos adjacent = position.relative(DIRECTIONS[face]);
-        final boolean pipe = this.loaded(adjacent) && this.level.getBlockState(adjacent).getBlock() instanceof PipeBlock;
+        final boolean pipe = this.loaded(adjacent) && this.level.getBlockState(adjacent).getBlock() instanceof PipeBlockAccess;
         final int next = pipe ? (mode == PipeState.DISCONNECTED ? PipeState.AUTO : PipeState.DISCONNECTED) : switch (mode) { case PipeState.AUTO -> PipeState.PROVIDER; case PipeState.PROVIDER -> PipeState.BOTH; case PipeState.BOTH -> PipeState.DISCONNECTED; default -> PipeState.AUTO; };
         this.data.configure(pos, (config & ~(3 << (face * 2))) | next << (face * 2));
         this.queue(position);
@@ -235,11 +243,11 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         this.settingsChanged(position, face);
     }
 
-    public PipeTier tier(final BlockPos position, final int face) {
-        if (this.level.getBlockState(position).getBlock() instanceof final PipeBlock block && block.universal()) return block.tier().enabled(PipeConfig.INFINITY.get());
-        if (this.level.getBlockEntity(position) instanceof final WirelessPipeEntity wireless) return wireless.tier();
+    public PipeRate tier(final BlockPos position, final int face) {
+        if (this.level.getBlockState(position).getBlock() instanceof final PipeBlockAccess block && block.universal()) return platform.enabled(block.tier());
+        if (this.level.getBlockEntity(position) instanceof final PipeWirelessAccess wireless) return wireless.tier();
         final PipeSavedData.Face saved = this.data.face(position.asLong(), face, false);
-        return PipeTier.fromId(saved == null ? 0 : saved.tier).enabled(PipeConfig.INFINITY.get());
+        return platform.enabled(platform.rate(saved == null ? 0 : saved.tier));
     }
 
     public void role(final BlockPos position, final int face, final int mode) {
@@ -250,9 +258,9 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     }
     public void placed(final BlockPos position, final net.minecraft.world.entity.LivingEntity placer) {
         if (!(placer instanceof final Player player)) return;
-        final ItemStack wrench = me.lilyorb.pipeme.item.WrenchSettings.find(player);
+        final ItemStack wrench = platform.wrench(player);
         if (wrench.isEmpty()) return;
-        this.data.placement(position.asLong(),me.lilyorb.pipeme.item.WrenchSettings.read(wrench));
+        this.data.placement(position.asLong(),WrenchState.read(wrench));
         this.queue(position);
     }
     public void variantChanged(final BlockPos position) {
@@ -262,13 +270,13 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     }
     // Normal and ephemeral endpoints use the existing default lane internally,
     // without consulting any color-specific configuration. No additional graph.
-    private static int colorMask(final PipeSavedData.Face settings, final boolean functional, final boolean extracting, final ResourceType type) {
+    private static int colorMask(final PipeSavedData.Face settings, final boolean functional, final boolean extracting, final ResourceKind type) {
         return functional ? settings.colorMask(extracting,type) : (settings.resources & 1 << type.ordinal()) != 0 ? 1 : 0;
     }
     public void routingChanged(final BlockPos position, final int face) {
         final var settings = this.data.face(position.asLong(),face,false);
         int resources = 0;
-        if (settings != null) for (final ResourceType type : TYPES) if (settings.resourceEnabled(type)) resources |= 1 << type.ordinal();
+        if (settings != null) for (final ResourceKind type : TYPES) if (settings.resourceEnabled(type)) resources |= 1 << type.ordinal();
         if (this.data.expandResources(position.asLong(),resources)) this.queue(position);
         this.settingsChanged(position,face);
         final int pipe = this.graph.index(position.asLong());
@@ -296,8 +304,8 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             saved.mode = TransferMode.ROUND_ROBIN;
             saved.settingsVersion++;
             if (saved.tier == 0) continue;
-            final PipeTier tier = PipeTier.fromId(saved.tier);
-            if (tier != PipeTier.NONE) Block.popResource(this.level, position, this.upgradeStack(position,face));
+            final PipeRate tier = platform.rate(saved.tier);
+            if (tier != platform.rate(0)) Block.popResource(this.level, position, this.upgradeStack(position,face));
             saved.tier = 0;
             saved.upgrade = ItemStack.EMPTY;
         }
@@ -368,11 +376,11 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         final BlockPos pos = BlockPos.of(packed);
         int pipe = this.graph.index(packed);
         final BlockState state = this.loaded(pos) ? this.level.getBlockState(pos) : null;
-        final PipeBlock block = state != null && state.getBlock() instanceof final PipeBlock value ? value : null;
+        final PipeBlockAccess block = state != null && state.getBlock() instanceof final PipeBlockAccess value ? value : null;
         final int resources = block == null ? 0 : this.data.resources(packed)
                 & (net.minecraftforge.fml.ModList.get().isLoaded("mekanism") ? 15 : 7)
                 & (block.universal() ? 15 : 1 << block.resourceType().ordinal());
-        if (pipe >= 0 && (block == null || (block.resourceType() != this.graph.type(pipe) || block.connectionTier() != this.graph.tier(pipe) || resources != this.graph.resources(pipe) || this.data.strictResources(packed) != this.graph.strictResources(pipe) || (block instanceof me.lilyorb.pipeme.block.WirelessPipeBlock) != this.graph.wireless(pipe)))) {
+        if (pipe >= 0 && (block == null || (block.resourceType() != this.graph.type(pipe) || block.connectionTier() != this.graph.tier(pipe) || resources != this.graph.resources(pipe) || this.data.strictResources(packed) != this.graph.strictResources(pipe) || (platform.wireless((Block) block)) != this.graph.wireless(pipe)))) {
             for (int slot = 0; slot < 24; slot++) this.removeEndpoint(pipe * 24 + slot);
             final long chunk = ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
             final LongOpenHashSet positions = this.chunks.get(chunk);
@@ -387,7 +395,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         }
         if (block == null) { if (this.loaded(pos)) this.data.removePipe(packed); return; }
         if (pipe < 0) {
-            pipe = this.graph.add(packed, block.resourceType(), this.data.configuration(packed), block.connectionTier(),block instanceof me.lilyorb.pipeme.block.WirelessPipeBlock,resources,this.data.strictResources(packed));
+            pipe = this.graph.add(packed, block.resourceType(), this.data.configuration(packed), block.connectionTier(),platform.wireless((Block) block),resources,this.data.strictResources(packed));
             this.chunks.computeIfAbsent(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4), ignored -> new LongOpenHashSet()).add(packed);
         } else {
             final int config = this.data.configuration(packed);
@@ -399,7 +407,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
                 if (this.graph.pending()) { this.mutations.add(packed); break; }
             }
         }
-        final boolean functional = PipeBlock.functional(state);
+        final boolean functional = BasePipeBlock.functional(state);
         if (this.graph.functional(pipe) != functional) {
             this.graph.functional(pipe,functional);
             me.lilyorb.pipeme.core.routing.VisualRouting.invalidate(this.level,this.graph.network(pipe));
@@ -416,26 +424,26 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         if (pipe < 0) return;
         final BlockPos pos = BlockPos.of(packed);
         if (!this.loaded(pos)) return;
-        final PipeBlock block = (PipeBlock) this.level.getBlockState(pos).getBlock();
-        final boolean functional = PipeBlock.functional(this.level.getBlockState(pos));
+        final PipeBlockAccess block = (PipeBlockAccess) this.level.getBlockState(pos).getBlock();
+        final boolean functional = BasePipeBlock.functional(this.level.getBlockState(pos));
         int providers = 0;
         int destinations = 0;
         for (int face = 0; face < 6; face++) {
             final int mode = PipeState.mode(this.graph.state(pipe), face);
             final BlockPos external = pos.relative(DIRECTIONS[face]);
             final boolean externalFace = mode != PipeState.DISCONNECTED && this.graph.neighbor(pipe,face) < 0
-                    && this.loaded(external) && !(this.level.getBlockState(external).getBlock() instanceof PipeBlock);
-            final boolean forbiddenConduit = externalFace && !this.data.conduitsAllowed(packed) && me.lilyorb.pipeme.interop.ConduitTypes.any(this.level.getBlockState(external));
+                    && this.loaded(external) && !(this.level.getBlockState(external).getBlock() instanceof PipeBlockAccess);
+            final boolean forbiddenConduit = externalFace && !this.data.conduitsAllowed(packed) && platform.conduit(this.level.getBlockState(external));
             final BlockEntity machine = externalFace && !forbiddenConduit ? this.level.getBlockEntity(external) : null;
-            final boolean externalConduit = externalFace && !forbiddenConduit && me.lilyorb.pipeme.interop.ConduitTypes.any(this.level.getBlockState(external));
+            final boolean externalConduit = externalFace && !forbiddenConduit && platform.conduit(this.level.getBlockState(external));
             final PipeSavedData.Face settings = this.data.face(packed,face,machine != null || externalConduit);
-            final me.lilyorb.pipeme.interop.ConduitEntity conduit = this.level.getBlockEntity(pos) instanceof final me.lilyorb.pipeme.interop.ConduitEntity entity ? entity : null;
-            for (final ResourceType type : TYPES) {
+            final PipeConduitAccess conduit = this.level.getBlockEntity(pos) instanceof final PipeConduitAccess entity ? entity : null;
+            for (final ResourceKind type : TYPES) {
                 final int key = pipe * 24 + face * 4 + type.ordinal();
-                final ResourceAdapter adapter = Adapters.get(type);
+                final ResourceAdapter adapter = platform.adapter(type);
                 final boolean extract = settings != null && PipeState.extracts(mode) && colorMask(settings,functional,true,type) != 0;
                 final boolean insert = settings != null && PipeState.inserts(mode) && colorMask(settings,functional,false,type) != 0;
-                final boolean conduitFace = conduit != null && externalConduit && me.lilyorb.pipeme.interop.ConduitTypes.supports(this.level.getBlockState(external),type);
+                final boolean conduitFace = conduit != null && externalConduit && platform.conduitSupports(this.level.getBlockState(external),type);
                 if (machine == null && !conduitFace || adapter == null || (!block.universal() && block.resourceType() != type) || (!extract && !insert)) {
                     this.removeEndpoint(key);
                     continue;
@@ -443,9 +451,9 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
                 PipeSavedData.Face saved = block.universal() ? this.data.channel(packed,face,type,false) : settings;
                 final ResourceFilter filter = settings.filter;
                 final Endpoint existing = this.endpoints.get(key);
-                final WirelessPipeEntity wireless = this.level.getBlockEntity(pos) instanceof final WirelessPipeEntity bridge ? bridge : null;
+                final PipeWirelessAccess wireless = this.level.getBlockEntity(pos) instanceof final PipeWirelessAccess bridge ? bridge : null;
                 if (existing != null && existing.functional == functional && existing.identity() == (conduitFace ? conduit.peerIdentity(machine,DIRECTIONS[face]) : machine)
-                        && (existing.handlerIdentity() instanceof me.lilyorb.pipeme.interop.ConduitBuffer) == conduitFace && existing.provider == (extract && (existing.port.canExtract() || saved != null && saved.recovery != null))
+                        && (existing.handlerIdentity() instanceof PipeConduitPort) == conduitFace && existing.provider == (extract && (existing.port.canExtract() || saved != null && saved.recovery != null))
                         && existing.destination == (insert && existing.port.canInsert())
                         && existing.saved == saved && existing.wireless == wireless && existing.port.valid()
                         && (existing.provider ? existing.port.canExtract() || saved != null && saved.recovery != null : existing.port.canInsert())) {
@@ -487,11 +495,11 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             final int mode = PipeState.mode(this.graph.state(pipe),face);
             final BlockPos external = pos.relative(DIRECTIONS[face]);
             if (mode == PipeState.DISCONNECTED || !this.loaded(external)
-                    || this.level.getBlockState(external).getBlock() instanceof PipeBlock
-                    || this.level.getBlockEntity(external) == null && !me.lilyorb.pipeme.interop.ConduitTypes.any(this.level.getBlockState(external))) continue;
-            if (me.lilyorb.pipeme.interop.ConduitTypes.any(this.level.getBlockState(external))
-                    && (!this.data.conduitsAllowed(packed) || (me.lilyorb.pipeme.interop.ConduitTypes.resources(this.level.getBlockState(external)) & this.data.resources(packed)) == 0)) continue;
-            if (!block.universal() && !me.lilyorb.pipeme.interop.ConduitTypes.supports(this.level.getBlockState(external),block.resourceType())) continue;
+                    || this.level.getBlockState(external).getBlock() instanceof PipeBlockAccess
+                    || this.level.getBlockEntity(external) == null && !platform.conduit(this.level.getBlockState(external))) continue;
+            if (platform.conduit(this.level.getBlockState(external))
+                    && (!this.data.conduitsAllowed(packed) || (platform.conduitResources(this.level.getBlockState(external)) & this.data.resources(packed)) == 0)) continue;
+            if (!block.universal() && !platform.conduitSupports(this.level.getBlockState(external),block.resourceType())) continue;
             if (PipeState.extracts(mode)) providers |= 1 << face;
             if (PipeState.inserts(mode)) destinations |= 1 << face;
         }
@@ -565,18 +573,21 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         while (!this.visuals.isEmpty() && visuals-- > 0 && System.nanoTime() < deadline) this.visual(this.visuals.removeFirstLong());
         if (PipeConfig.DIAGNOSTICS.get()) this.lastNanos = System.nanoTime() - started + this.notificationNanos;
         this.ticking = false;
+        // Deferred machine callbacks are safe to process after block entities finish ticking.
         this.drainNotifications();
     }
 
     private void visual(final long packed) {
         final int pipe = this.graph.index(packed);
-        if (pipe < 0 || this.refresh.contains(packed)) return;
+        if (pipe < 0) return;
+        // A graph change can queue this before its pending endpoint refresh updates the block state.
+        if (this.refresh.contains(packed)) { this.visuals.add(packed); return; }
         final BlockPos pos = BlockPos.of(packed);
         if (!this.loaded(pos)) return;
         final BlockState state = this.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof PipeBlock)) return;
+        if (!(state.getBlock() instanceof PipeBlockAccess)) return;
         final int masks = this.graph.state(pipe);
-        final BlockState visual = PipeBlock.visual(state, masks);
+        final BlockState visual = BasePipeBlock.visual(state, masks);
         if (visual != state) this.level.setBlock(pos, visual, 2);
     }
 
@@ -594,10 +605,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         this.transferring = true;
         final long now = this.level.getGameTime();
         try {
-            final PipeTier tier = endpoint.tier();
+            final PipeRate tier = endpoint.tier();
             final long allowance = tier.amount(endpoint.type);
             endpoint.work.immediate = tier.infinite();
-            endpoint.work.mode = tier.ordinal() >= PipeTier.IRON.ordinal() && endpoint.settings != null
+            endpoint.work.mode = tier.ordinal() >= platform.ironTier() && endpoint.settings != null
                     ? endpoint.settings.mode : me.lilyorb.pipeme.core.transport.TransferMode.ROUND_ROBIN;
             long moved = 0;
             int idleScans = 0;
@@ -631,13 +642,13 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         }
     }
 
-    public int conduitChannels(final BlockPos position, final int face, final ResourceType type, final Payload payload) {
+    public int conduitChannels(final BlockPos position, final int face, final ResourceKind type, final Payload payload) {
         final int pipe = this.graph.index(position.asLong());
         final Endpoint endpoint = pipe < 0 ? null : this.endpoints.get(pipe * 24 + face * 4 + type.ordinal());
         return endpoint == null ? 0 : endpoint.eligible(true,payload);
     }
 
-    public boolean conduitAllows(final BlockPos position, final int face, final ResourceType type, final Payload payload, final boolean incoming) {
+    public boolean conduitAllows(final BlockPos position, final int face, final ResourceKind type, final Payload payload, final boolean incoming) {
         if (!this.level.getServer().isSameThread() || this.graph.pending() || this.mutations.contains(position.asLong())) return false;
         final int pipe = this.graph.index(position.asLong());
         if (pipe < 0) return false;
@@ -650,7 +661,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
 
     private int visualResources(final int pipe, final int face, final boolean extraction) {
         int resources = 0;
-        for (final ResourceType type : TYPES) {
+        for (final ResourceKind type : TYPES) {
             final Endpoint endpoint = this.endpoints.get(pipe * 24 + face * 4 + type.ordinal());
             if (endpoint != null && (extraction ? endpoint.provider : endpoint.destination)) resources |= 1 << type.ordinal();
         }
@@ -669,13 +680,13 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             final int state = this.graph.state(pipe);
             final int roles = ((state & 1 << (6 + face)) != 0 ? 1 : 0) | ((state & 1 << (12 + face)) != 0 ? 2 : 0);
             if (roles != 0 && settings != null) target.head(vertex,face,functional ? settings.extractionChannels() : 0,functional ? settings.insertionChannels() : 0,roles,this.visualResources(pipe,face,true),this.visualResources(pipe,face,false));
-            for (final ResourceType type : TYPES) {
+            for (final ResourceKind type : TYPES) {
                 final Endpoint endpoint = this.endpoints.get(pipe * 24 + face * 4 + type.ordinal());
                 if (endpoint == null || !endpoint.valid()) continue;
                 final int identity = identities.identity(type.ordinal(),endpoint.identity(),endpoint.handlerIdentity());
                 target.terminal(vertex,face,identity,
-                        endpoint.provider ? me.lilyorb.pipeme.routing.RoutingChannels.resource(endpoint.colorMask(true),type) : 0,
-                        endpoint.destination ? me.lilyorb.pipeme.routing.RoutingChannels.resource(endpoint.colorMask(false),type) : 0);
+                        endpoint.provider ? me.lilyorb.pipeme.core.routing.RoutingChannels.resource(endpoint.colorMask(true),type) : 0,
+                        endpoint.destination ? me.lilyorb.pipeme.core.routing.RoutingChannels.resource(endpoint.colorMask(false),type) : 0);
             }
         }
     }
@@ -744,13 +755,13 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             final LevelChunkSection[] sections = this.chunk.getSections();
             if (this.section >= sections.length || unloadedChunks.containsKey(this.chunk.getPos().toLong())) return true;
             final LevelChunkSection blocks = sections[this.section];
-            if (this.cell == 0 && (blocks == null || !blocks.maybeHas(state -> state.getBlock() instanceof PipeBlock))) { this.section++; return false; }
+            if (this.cell == 0 && (blocks == null || !blocks.maybeHas(state -> state.getBlock() instanceof PipeBlockAccess))) { this.section++; return false; }
             final int end = Math.min(4096,this.cell + 64);
             final int originX = this.chunk.getPos().getMinBlockX(), originZ = this.chunk.getPos().getMinBlockZ();
             final int originY = this.chunk.getSectionYFromSectionIndex(this.section) << 4;
             while (this.cell < end) {
                 final int cell = this.cell++, x = cell & 15, z = cell >>> 4 & 15, y = cell >>> 8;
-                if (blocks.getBlockState(x,y,z).getBlock() instanceof PipeBlock) mutations.add(BlockPos.asLong(originX + x,originY + y,originZ + z));
+                if (blocks.getBlockState(x,y,z).getBlock() instanceof PipeBlockAccess) mutations.add(BlockPos.asLong(originX + x,originY + y,originZ + z));
             }
             if (this.cell == 4096) { this.cell = 0; this.section++; }
             return false;
@@ -797,12 +808,12 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         private final BlockPos machinePosition;
         private final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension = level.dimension();
         private final ResourcePort port;
-        private final WirelessPipeEntity wireless;
+        private final PipeWirelessAccess wireless;
         private final ResourceAdapter adapter;
         private final PipeSavedData.Face saved;
         private final PipeSavedData.Face settings;
-        private final ResourceType type;
-        private final PipeTier blockTier;
+        private final ResourceKind type;
+        private final PipeRate blockTier;
         private final boolean functional;
         private final TransferEngine.Provider work = new TransferEngine.Provider();
         private Object[] signals = ResourceAdapter.NO_SIGNALS;
@@ -812,7 +823,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         private Payload rejected;
         private long rejectUntil;
 
-        private Endpoint(final int pipe, final int face, final ResourceType type, final ResourcePort port, final boolean provider, final boolean destination, final ResourceAdapter adapter, final PipeSavedData.Face saved, final PipeSavedData.Face settings, final PipeBlock block, final boolean functional) {
+        private Endpoint(final int pipe, final int face, final ResourceKind type, final ResourcePort port, final boolean provider, final boolean destination, final ResourceAdapter adapter, final PipeSavedData.Face saved, final PipeSavedData.Face settings, final PipeBlockAccess block, final boolean functional) {
             super(pipe * 24 + face * 4 + type.ordinal(), port.identity(), provider, destination, type.ordinal());
             this.type = type;
             this.settings = settings;
@@ -821,7 +832,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             this.pipe = pipe;
             this.position = graph.position(pipe);
             this.pipePosition = BlockPos.of(this.position);
-            this.wireless = level.getBlockEntity(this.pipePosition) instanceof final WirelessPipeEntity bridge ? bridge : null;
+            this.wireless = level.getBlockEntity(this.pipePosition) instanceof final PipeWirelessAccess bridge ? bridge : null;
             this.machinePosition = this.pipePosition.relative(DIRECTIONS[face]);
             this.port = port;
             this.adapter = adapter;
@@ -854,10 +865,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             this.signals = current;
             for (final Object signal : this.signals) if (signal != null && signal != this.identity() && signal != this.handlerIdentity()) index(this,signal);
         }
-        private PipeTier tier() {
-            if (this.blockTier != null) return this.blockTier.enabled(PipeConfig.INFINITY.get());
+        private PipeRate tier() {
+            if (this.blockTier != null) return platform.enabled(this.blockTier);
             if (this.wireless != null) return this.wireless.tier();
-            return PipeTier.fromId(this.saved == null ? 0 : this.saved.tier).enabled(PipeConfig.INFINITY.get());
+            return platform.enabled(platform.rate(this.saved == null ? 0 : this.saved.tier));
         }
         private void persist() {
             if (this.saved == null) return;
@@ -885,19 +896,19 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             return this.valid && ((this.provider && this.colorMask(true) != 0) || (this.destination && this.colorMask(false) != 0)) && loaded(this.pipePosition) && loaded(this.machinePosition) && this.port.valid();
         }
         private int colorMask(final boolean extracting) { return PipeManager.colorMask(this.settings,this.functional,extracting,this.type); }
-        private boolean filtersEnabled() { return this.blockTier != null || this.type != ResourceType.ITEM || this.tier().ordinal() >= PipeTier.DIAMOND.ordinal(); }
+        private boolean filtersEnabled() { return this.blockTier != null || this.type != platform.sharedKind() || this.tier().ordinal() >= platform.diamondTier(); }
         private int eligible(final boolean extracting, final Payload payload) {
             if (payload.type() != this.type || (extracting ? !this.provider : !this.destination)) return 0;
-            if (this.functional && this.settings.routing != null) return this.settings.routing.eligible(extracting,payload,this.adapter,this.settings.resources,this.settings.filter,this.filtersEnabled());
+            if (this.functional && this.settings.routing != null) return this.settings.routing.eligible(extracting,payload,this.adapter,this.settings.resources,this.settings.filter,this.filtersEnabled(),payload.type() != platform.energyKind());
             if (this.colorMask(extracting) == 0) return 0;
             this.settings.filter.enabled(this.filtersEnabled());
             return this.port.allows(payload) ? 1 : 0;
         }
         @Override public int extractionChannels(final Payload payload) { return this.eligible(true,payload)
-                & (this.port.handlerIdentity() instanceof final me.lilyorb.pipeme.interop.ConduitBuffer buffer ? buffer.channels() : 65535); }
+                & (this.port.handlerIdentity() instanceof final PipeConduitPort buffer ? buffer.channels() : 65535); }
         @Override public int insertionChannels(final Payload payload) { return this.eligible(false,payload); }
         @Override public TransferMode channelMode(final Payload payload, final int channels, final TransferMode fallback) {
-            if (!this.functional || this.settings.routing == null || this.tier().ordinal() < PipeTier.IRON.ordinal() || channels == 0) return fallback;
+            if (!this.functional || this.settings.routing == null || this.tier().ordinal() < platform.ironTier() || channels == 0) return fallback;
             final var profile = this.settings.routing.profile(true,Integer.numberOfTrailingZeros(channels));
             return profile == null ? fallback : profile.mode;
         }
@@ -927,7 +938,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             if (!immediate && this.rejected != null && this.rejectUntil > now && this.adapter.same(this.rejected, resource)) return 0;
             if (this.insertionChannels(resource) == 0 || this.network.dirty) return 0;
             if (this.blockTier == null) return this.port.insert(resource,simulate);
-            final PipeTier tier = this.tier();
+            final PipeRate tier = this.tier();
             if (this.saved.insertionWindow == Long.MIN_VALUE || now < this.saved.insertionWindow || now - this.saved.insertionWindow >= tier.interval(this.type)) {
                 this.saved.insertionWindow = now;
                 this.saved.insertionSpent = 0;

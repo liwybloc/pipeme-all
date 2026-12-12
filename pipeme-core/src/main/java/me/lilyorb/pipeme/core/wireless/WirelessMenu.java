@@ -1,6 +1,5 @@
-package me.lilyorb.pipeme.wireless;
+package me.lilyorb.pipeme.core.wireless;
 
-import me.lilyorb.pipeme.PipeMe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,22 +11,27 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 public final class WirelessMenu extends AbstractContainerMenu {
-    private final WirelessPipeEntity entity;
+    private static java.util.function.Supplier<net.minecraft.world.inventory.MenuType<WirelessMenu>> type;
+    public static void configure(final java.util.function.Supplier<net.minecraft.world.inventory.MenuType<WirelessMenu>> menuType) {
+        if (type != null) throw new IllegalStateException("Wireless menu already configured");
+        type = java.util.Objects.requireNonNull(menuType);
+    }
+    private final WirelessMenuAccess entity;
     private final Player viewer;
     private String key;
     private boolean privateChannel;
     private String scope;
     private String message = "";
 
-    public WirelessMenu(final int id, final Inventory inventory, final WirelessPipeEntity entity) {
+    public WirelessMenu(final int id, final Inventory inventory, final WirelessMenuAccess entity) {
         this(id, inventory, entity, entity.key(), entity.scope().kind() != ChannelKey.Kind.PUBLIC, entity.scopeLabel());
     }
     public static WirelessMenu client(final int id, final Inventory inventory, final FriendlyByteBuf buffer) {
         final BlockPos position = buffer.readBlockPos();
         return new WirelessMenu(id, inventory, null, buffer.readUtf(64), buffer.readBoolean(), buffer.readUtf(128));
     }
-    private WirelessMenu(final int id, final Inventory inventory, final WirelessPipeEntity entity, final String key, final boolean privateChannel, final String scope) {
-        super(PipeMe.WIRELESS_MENU.get(), id);
+    private WirelessMenu(final int id, final Inventory inventory, final WirelessMenuAccess entity, final String key, final boolean privateChannel, final String scope) {
+        super(java.util.Objects.requireNonNull(type,"Wireless menu is not configured").get(), id);
         this.entity = entity; this.viewer = inventory.player;
         this.update(key, privateChannel, scope, "");
         for (int row = 0; row < 3; row++) for (int column = 0; column < 9; column++) this.addSlot(new Slot(inventory, column + row * 9 + 9, 8 + column * 18, 114 + row * 18));
@@ -53,9 +57,9 @@ public final class WirelessMenu extends AbstractContainerMenu {
     }
     @Override public boolean stillValid(final Player player) {
         if (this.entity == null) return player.level().isClientSide;
-        return player == this.viewer && player instanceof final ServerPlayer server && !this.entity.isRemoved()
-                && player.level() == this.entity.getLevel() && player.distanceToSqr(this.entity.getBlockPos().getCenter()) <= 64
-                && player.level().hasChunkAt(this.entity.getBlockPos()) && player.level().getBlockEntity(this.entity.getBlockPos()) == this.entity
+        return player == this.viewer && player instanceof final ServerPlayer server && !this.entity.blockEntity().isRemoved()
+                && player.level() == this.entity.blockEntity().getLevel() && player.distanceToSqr(this.entity.blockEntity().getBlockPos().getCenter()) <= 64
+                && player.level().hasChunkAt(this.entity.blockEntity().getBlockPos()) && player.level().getBlockEntity(this.entity.blockEntity().getBlockPos()) == this.entity.blockEntity()
                 && this.entity.canManage(server);
     }
     @Override public void clicked(final int slot, final int button, final ClickType type, final Player player) {

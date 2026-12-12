@@ -1,5 +1,9 @@
 package me.lilyorb.pipeme;
 
+import me.lilyorb.pipeme.core.wireless.TeamAccess;
+import me.lilyorb.pipeme.core.wireless.WirelessMenu;
+import me.lilyorb.pipeme.core.wireless.WirelessPackets;
+import me.lilyorb.pipeme.core.PipeConfig;
 import me.lilyorb.pipeme.core.routing.VisualRouting;
 
 import me.lilyorb.pipeme.core.routing.VisualSync;
@@ -10,10 +14,10 @@ import me.lilyorb.pipeme.wireless.*;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraftforge.common.extensions.IForgeMenuType;
-import me.lilyorb.pipeme.item.PipeWrench;
-import me.lilyorb.pipeme.item.PipeUpgrade;
+import me.lilyorb.pipeme.core.item.PipeWrenchItem;
+import me.lilyorb.pipeme.core.item.PipeUpgrade;
 import me.lilyorb.pipeme.transport.PipeTier;
-import me.lilyorb.pipeme.crafting.InfinityEnabledCondition;
+import me.lilyorb.pipeme.core.crafting.InfinityEnabledCondition;
 import net.minecraftforge.common.crafting.CraftingHelper;
 import me.lilyorb.pipeme.network.ResourceType;
 import net.minecraftforge.fml.ModLoadingContext;
@@ -23,6 +27,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -67,11 +72,11 @@ public final class PipeMe {
             final String name = tier == PipeTier.NONE ? "pipe" : tier.id() + "_pipe";
             final RegistryObject<PipeBlock> pipe = BLOCKS.register(name,() -> new PipeBlock(tier,pipeProperties()));
             TIER_PIPES.put(tier,pipe);
-            ITEMS.register(name,() -> new me.lilyorb.pipeme.item.TierPipeItem(pipe.get(),tier));
+            ITEMS.register(name,() -> new me.lilyorb.pipeme.core.item.TierPipeItem(pipe.get(),tier));
             final String wirelessName = "wireless_" + name;
             final RegistryObject<WirelessPipeBlock> wireless = BLOCKS.register(wirelessName,() -> new WirelessPipeBlock(tier,pipeProperties()));
             TIER_WIRELESS.put(tier,wireless);
-            ITEMS.register(wirelessName,() -> new me.lilyorb.pipeme.item.TierPipeItem(wireless.get(),tier));
+            ITEMS.register(wirelessName,() -> new me.lilyorb.pipeme.core.item.TierPipeItem(wireless.get(),tier));
         }
     }
     private static BlockBehaviour.Properties pipeProperties() {
@@ -91,11 +96,11 @@ public final class PipeMe {
         TIER_WIRELESS.values().forEach(block -> blocks.add(block.get()));
         return BlockEntityType.Builder.of(WirelessPipeEntity::new, blocks.toArray(new Block[0])).build(null);
     });
-    public static final RegistryObject<MenuType<me.lilyorb.pipeme.menu.WrenchMenu>> WRENCH_MENU = MENUS.register("wrench_me",() -> IForgeMenuType.create(me.lilyorb.pipeme.menu.WrenchMenu::client));
+    public static final RegistryObject<MenuType<me.lilyorb.pipeme.core.item.WrenchMenu>> WRENCH_MENU = MENUS.register("wrench_me",() -> IForgeMenuType.create(me.lilyorb.pipeme.core.item.WrenchMenu::client));
     public static final RegistryObject<MenuType<me.lilyorb.pipeme.menu.PipeSettingsMenu>> PIPE_SETTINGS_MENU = MENUS.register("pipe_settings", () -> IForgeMenuType.create(me.lilyorb.pipeme.menu.PipeSettingsMenu::client));
     public static final RegistryObject<MenuType<WirelessMenu>> WIRELESS_MENU = MENUS.register("wireless_pipe", () -> IForgeMenuType.create(WirelessMenu::client));
 
-    public static final RegistryObject<Item> PIPE_WRENCH = ITEMS.register("pipe_wrench", () -> new PipeWrench(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> PIPE_WRENCH = ITEMS.register("pipe_wrench", () -> new PipeWrenchItem(new Item.Properties().stacksTo(1)));
 
     public static final java.util.EnumMap<PipeTier, RegistryObject<Item>> UPGRADES = registerUpgrades();
 
@@ -115,8 +120,8 @@ public final class PipeMe {
                 TIER_PIPES.forEach((tier,pipe) -> {
                     if (!tier.infinite() || PipeConfig.INFINITY.get()) output.accept(pipe.get());
                     if (tier == PipeTier.NONE) {
-                        output.accept(me.lilyorb.pipeme.item.TierPipeItem.stack(pipe.get().asItem(),PipeBlock.Variant.EPHEMERAL));
-                        output.accept(me.lilyorb.pipeme.item.TierPipeItem.stack(pipe.get().asItem(),PipeBlock.Variant.FUNCTIONAL));
+                        output.accept(me.lilyorb.pipeme.core.item.TierPipeItem.stack(pipe.get().asItem(),PipeBlock.Variant.EPHEMERAL));
+                        output.accept(me.lilyorb.pipeme.core.item.TierPipeItem.stack(pipe.get().asItem(),PipeBlock.Variant.FUNCTIONAL));
                     }
                 });
                 TIER_WIRELESS.forEach((tier,pipe) -> { if (!tier.infinite() || PipeConfig.INFINITY.get()) output.accept(pipe.get()); });
@@ -125,7 +130,58 @@ public final class PipeMe {
             .build());
 
     public PipeMe() {
-        me.lilyorb.pipeme.core.network.PipeRuntime.configure(me.lilyorb.pipeme.network.PipeManager::get,
+        PipeUpgrade.configure(me.lilyorb.pipeme.network.ResourceType::values,
+                kind -> kind != me.lilyorb.pipeme.network.ResourceType.CHEMICAL || net.minecraftforge.fml.ModList.get().isLoaded("mekanism"));
+        me.lilyorb.pipeme.core.item.WrenchMenu.configure(WRENCH_MENU);
+        me.lilyorb.pipeme.core.item.PipeWrenchItem.configure(new me.lilyorb.pipeme.core.item.PipeWrenchItem.Actions() {
+            @Override public void openMenu(final net.minecraft.server.level.ServerPlayer player, final net.minecraft.world.InteractionHand hand) {
+                me.lilyorb.pipeme.core.item.WrenchMenu.open(player,hand);
+            }
+            @Override public boolean mayManage(final net.minecraft.server.level.ServerPlayer player, final net.minecraft.core.BlockPos position) {
+                return !(player.serverLevel().getBlockEntity(position) instanceof final WirelessPipeEntity wireless) || wireless.canManage(player);
+            }
+            @Override public net.minecraft.core.Direction face(final net.minecraft.world.item.context.UseOnContext context) {
+                return PipeUpgrade.face(context);
+            }
+        });
+        me.lilyorb.pipeme.core.PipeEvents.configure(new me.lilyorb.pipeme.core.PipeEvents.Wrench() {
+            @Override public boolean wrench(final ItemStack stack) { return me.lilyorb.pipeme.core.item.WrenchSettings.wrench(stack); }
+            @Override public boolean instant(final net.minecraft.world.entity.player.Player player, final ItemStack stack) { return me.lilyorb.pipeme.core.item.WrenchSettings.instant(player,stack); }
+            @Override public net.minecraft.world.InteractionResult configure(final net.minecraft.world.item.context.UseOnContext context) {
+                return PipeWrenchItem.configure(context);
+            }
+        });
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(me.lilyorb.pipeme.core.PipeEvents.class);
+        me.lilyorb.pipeme.core.block.PipeBlock.configure(new me.lilyorb.pipeme.core.block.PipeBlock.Platform() {
+            @Override public PipeBlock.Variant variant(final ItemStack stack) {
+                return stack.getItem() instanceof me.lilyorb.pipeme.core.item.TierPipeItem ? me.lilyorb.pipeme.core.item.TierPipeItem.variant(stack) : PipeBlock.Variant.FUNCTIONAL;
+            }
+            @Override public ItemStack stack(final Item item, final PipeBlock.Variant variant) { return me.lilyorb.pipeme.core.item.TierPipeItem.stack(item,variant); }
+            @Override public net.minecraft.world.level.block.entity.BlockEntity endpoint(final net.minecraft.core.BlockPos position, final net.minecraft.world.level.block.state.BlockState state) {
+                return new me.lilyorb.pipeme.interop.ConduitEntity(position,state);
+            }
+            @Override public net.minecraft.world.level.block.entity.BlockEntity wirelessEntity(final net.minecraft.core.BlockPos position, final net.minecraft.world.level.block.state.BlockState state) {
+                return new WirelessPipeEntity(position,state);
+            }
+            @Override public boolean passThrough(final ItemStack stack) {
+                return me.lilyorb.pipeme.core.item.WrenchSettings.wrench(stack) || stack.getItem() instanceof PipeUpgrade;
+            }
+            @Override public boolean openSettings(final net.minecraft.server.level.ServerPlayer viewer, final net.minecraft.core.BlockPos position, final int face) {
+                return me.lilyorb.pipeme.menu.PipeSettingsMenu.open(viewer,position,face);
+            }
+        });
+        me.lilyorb.pipeme.core.network.PipeManager.configure(new me.lilyorb.pipeme.transport.PipeProtocol());
+        me.lilyorb.pipeme.core.network.PipeSavedData.configure(new me.lilyorb.pipeme.core.network.PipeSavedData.Codec() {
+            private final ResourceType[] kinds = ResourceType.values();
+            @Override public me.lilyorb.pipeme.core.transport.ResourceKind[] kinds() { return this.kinds; }
+            @Override public me.lilyorb.pipeme.core.transport.ResourceKind sharedKind() { return ResourceType.ITEM; }
+            @Override public me.lilyorb.pipeme.core.transport.ResourceAdapter adapter(final me.lilyorb.pipeme.core.transport.ResourceKind kind) { return me.lilyorb.pipeme.transport.Adapters.get(kind); }
+            @Override public int tier(final int id) { return PipeTier.fromId(id).ordinal(); }
+            @Override public int upgradeTier(final ItemStack stack) {
+                return stack.getItem() instanceof final PipeUpgrade upgrade ? upgrade.tier().ordinal() : -1;
+            }
+        });
+        me.lilyorb.pipeme.core.network.PipeRuntime.configure(me.lilyorb.pipeme.core.network.PipeManager::get,
                 new me.lilyorb.pipeme.core.network.PipeRuntime.RoutingSettings() {
                     @Override public int visualMicros() { return PipeConfig.VISUAL_MICROS.get(); }
                     @Override public int startupMicros() { return PipeConfig.VISUAL_STARTUP_MICROS.get(); }
@@ -138,9 +194,17 @@ public final class PipeMe {
         CREATIVE_MODE_TABS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);
         MENUS.register(modEventBus);
-        WirelessPackets.register();
+        WirelessMenu.configure(WIRELESS_MENU::get);
+        WirelessPackets.register(new net.minecraft.resources.ResourceLocation(MODID,"wireless"));
         me.lilyorb.pipeme.core.routing.VisualSync.register(new net.minecraft.resources.ResourceLocation(MODID,"visuals"),me.lilyorb.pipeme.core.routing.VisualRouting::watching);
         me.lilyorb.pipeme.menu.PipeSettingsPackets.register();
+        if (ModList.get().isLoaded("ftbteams")) TeamAccess.configure(new TeamAccess.Teams() {
+            @Override public java.util.UUID team(final net.minecraft.server.level.ServerPlayer player) { return me.lilyorb.pipeme.integration.FTBTeamAccess.team(player); }
+            @Override public boolean member(final java.util.UUID team, final net.minecraft.server.level.ServerPlayer player) { return me.lilyorb.pipeme.integration.FTBTeamAccess.member(team,player); }
+            @Override public boolean exists(final java.util.UUID team) { return me.lilyorb.pipeme.integration.FTBTeamAccess.exists(team); }
+            @Override public String name(final java.util.UUID team) { return me.lilyorb.pipeme.integration.FTBTeamAccess.name(team); }
+            @Override public void register() { me.lilyorb.pipeme.integration.FTBTeamAccess.register(); }
+        });
         TeamAccess.register();
         CraftingHelper.register(new InfinityEnabledCondition());
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, PipeConfig.SPEC);

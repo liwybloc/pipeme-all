@@ -1,6 +1,6 @@
 package me.lilyorb.pipeme.mixin;
 
-import me.lilyorb.pipeme.network.PipeManager;
+import me.lilyorb.pipeme.core.network.PipeManager;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.fluids.capability.templates.FluidTank;

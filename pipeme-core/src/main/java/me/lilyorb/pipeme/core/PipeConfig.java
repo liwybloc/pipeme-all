@@ -1,4 +1,4 @@
-package me.lilyorb.pipeme;
+package me.lilyorb.pipeme.core;
 
 import net.minecraftforge.common.ForgeConfigSpec;
 

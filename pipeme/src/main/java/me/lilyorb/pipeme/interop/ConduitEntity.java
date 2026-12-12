@@ -1,9 +1,9 @@
 package me.lilyorb.pipeme.interop;
 
 import me.lilyorb.pipeme.PipeMe;
-import me.lilyorb.pipeme.block.PipeBlock;
-import me.lilyorb.pipeme.network.PipeManager;
-import me.lilyorb.pipeme.network.PipeSavedData;
+import me.lilyorb.pipeme.core.block.PipeBlock;
+import me.lilyorb.pipeme.core.network.PipeManager;
+import me.lilyorb.pipeme.core.network.PipeSavedData;
 import me.lilyorb.pipeme.core.network.PipeState;
 import me.lilyorb.pipeme.network.ResourceType;
 import me.lilyorb.pipeme.core.transport.Payload;
@@ -28,7 +28,7 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
-public class ConduitEntity extends BlockEntity {
+public class ConduitEntity extends BlockEntity implements me.lilyorb.pipeme.core.network.PipeConduitAccess {
     private final Object[] peers = new Object[6];
     public Object peerIdentity(final BlockEntity peer, final Direction side) {
         if (peer != null) return peer;
@@ -70,6 +70,9 @@ public class ConduitEntity extends BlockEntity {
         final int key = (side.get3DDataValue() * 4 + type.ordinal()) * 2 + (incoming ? 0 : 1);
         if (this.buffers[key] == null) this.buffers[key] = new ConduitBuffer(this,(ServerLevel) this.level,this.worldPosition,side.get3DDataValue(),type,incoming);
         return this.buffers[key];
+    }
+    @Override public ResourcePort port(final BlockEntity peer, final Direction side, final me.lilyorb.pipeme.core.transport.ResourceKind kind, final ResourceFilter filter) {
+        return this.port(peer,side,(ResourceType) kind,filter);
     }
     public ResourcePort port(final BlockEntity peer, final Direction side, final ResourceType type, final ResourceFilter filter) {
         if (!this.connected(side,type)) return null;

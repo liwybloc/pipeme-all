@@ -1,8 +1,7 @@
-package me.lilyorb.pipeme.client;
+package me.lilyorb.pipeme.core.client;
 
-import me.lilyorb.pipeme.PipeMe;
-import me.lilyorb.pipeme.item.WrenchSettings;
-import me.lilyorb.pipeme.menu.WrenchMenu;
+import me.lilyorb.pipeme.core.item.WrenchSettings;
+import me.lilyorb.pipeme.core.item.WrenchMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -11,17 +10,13 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraft.world.inventory.MenuType;
 
-@Mod.EventBusSubscriber(modid=PipeMe.MODID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class WrenchScreen extends AbstractContainerScreen<WrenchMenu> {
-    private static final ResourceLocation TEXTURE = new ResourceLocation(PipeMe.MODID,"textures/gui/wrench.png");
+    private static final ResourceLocation TEXTURE = new ResourceLocation("pipeme","textures/gui/wrench.png");
     private final Button[] buttons = new Button[WrenchSettings.Option.values().length];
     public WrenchScreen(final WrenchMenu menu, final Inventory inventory, final Component title) { super(menu,inventory,title); this.imageWidth = 176; this.imageHeight = 184; }
-    @SubscribeEvent public static void setup(final FMLClientSetupEvent event) { event.enqueueWork(() -> MenuScreens.register(PipeMe.WRENCH_MENU.get(),WrenchScreen::new)); }
+    public static void register(final MenuType<WrenchMenu> type) { MenuScreens.register(type,WrenchScreen::new); }
     @Override protected void init() {
         super.init();
         for (final var option : WrenchSettings.Option.values()) {

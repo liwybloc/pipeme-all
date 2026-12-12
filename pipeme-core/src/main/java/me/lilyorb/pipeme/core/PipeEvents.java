@@ -1,5 +1,6 @@
-package me.lilyorb.pipeme;
+package me.lilyorb.pipeme.core;
 
+import me.lilyorb.pipeme.core.network.PipeSavedData;
 import me.lilyorb.pipeme.core.wireless.WirelessFabric;
 
 import me.lilyorb.pipeme.core.routing.VisualRouting;
@@ -8,8 +9,8 @@ import me.lilyorb.pipeme.core.routing.VisualSync;
 
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import me.lilyorb.pipeme.block.PipeBlock;
-import me.lilyorb.pipeme.network.PipeManager;
+import me.lilyorb.pipeme.core.block.PipeBlock;
+import me.lilyorb.pipeme.core.network.PipeManager;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.Direction;
@@ -22,10 +23,18 @@ import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 
-@Mod.EventBusSubscriber(modid = PipeMe.MODID)
 public final class PipeEvents {
+    public interface Wrench {
+        boolean wrench(net.minecraft.world.item.ItemStack stack);
+        boolean instant(net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack stack);
+        net.minecraft.world.InteractionResult configure(net.minecraft.world.item.context.UseOnContext context);
+    }
+    private static Wrench wrench;
+    public static void configure(final Wrench value) {
+        if (wrench != null) throw new IllegalStateException("Pipe events already configured");
+        wrench = java.util.Objects.requireNonNull(value);
+    }
     private PipeEvents() { }
 
     @SubscribeEvent public static void interact(final net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
@@ -40,17 +49,17 @@ public final class PipeEvents {
     public static void wrench(final net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
         if (event.getUseBlock() == net.minecraftforge.eventbus.api.Event.Result.DENY || event.getUseItem() == net.minecraftforge.eventbus.api.Event.Result.DENY
                 || !(event.getLevel().getBlockState(event.getPos()).getBlock() instanceof PipeBlock)
-                || !me.lilyorb.pipeme.item.WrenchSettings.wrench(event.getItemStack())) return;
+                || !wrench.wrench(event.getItemStack())) return;
         final var context = new net.minecraft.world.item.context.UseOnContext(event.getEntity(),event.getHand(),event.getHitVec());
-        final var result = me.lilyorb.pipeme.item.PipeWrench.configure(context);
+        final var result = wrench.configure(context);
         if (result != net.minecraft.world.InteractionResult.PASS) { event.setCancellationResult(result); event.setCanceled(true); }
     }
     @SubscribeEvent public static void breakSpeed(final net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed event) {
         final var player = event.getEntity();
-        if (event.getState().getBlock() instanceof PipeBlock && me.lilyorb.pipeme.item.WrenchSettings.instant(player,player.getMainHandItem())) event.setNewSpeed(1000000);
+        if (event.getState().getBlock() instanceof PipeBlock && wrench.instant(player,player.getMainHandItem())) event.setNewSpeed(1000000);
     }
     @SubscribeEvent public static void harvest(final net.minecraftforge.event.entity.player.PlayerEvent.HarvestCheck event) {
-        if (event.getTargetBlock().getBlock() instanceof PipeBlock && me.lilyorb.pipeme.item.WrenchSettings.wrench(event.getEntity().getMainHandItem())) event.setCanHarvest(true);
+        if (event.getTargetBlock().getBlock() instanceof PipeBlock && wrench.wrench(event.getEntity().getMainHandItem())) event.setCanHarvest(true);
     }
 
     @SubscribeEvent public static void wirelessTick(final TickEvent.ServerTickEvent event) {
@@ -89,7 +98,7 @@ public final class PipeEvents {
                     return 1;
                 }))
                 .then(Commands.literal("recovery").executes(context -> {
-                    context.getSource().sendSuccess(() -> Component.literal(me.lilyorb.pipeme.network.PipeSavedData.get(context.getSource().getLevel()).recoverySummary()), false);
+                    context.getSource().sendSuccess(() -> Component.literal(me.lilyorb.pipeme.core.network.PipeSavedData.get(context.getSource().getLevel()).recoverySummary()), false);
                     return 1;
                 }))
                 .then(Commands.literal("validate").executes(context -> {

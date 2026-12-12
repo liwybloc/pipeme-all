@@ -1,9 +1,9 @@
-package me.lilyorb.pipeme.wireless;
+package me.lilyorb.pipeme.core.wireless;
 
-import me.lilyorb.pipeme.network.ResourceType;
+import me.lilyorb.pipeme.core.transport.ResourceKind;
 import java.util.UUID;
 
-public record ChannelKey(ResourceType type, Scope scope, String key) {
+public record ChannelKey(ResourceKind type, Scope scope, String key) {
     public enum Kind { PUBLIC, PLAYER, TEAM }
     public record Scope(Kind kind, UUID id) {
         public Scope {

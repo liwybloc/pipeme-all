@@ -1,6 +1,6 @@
 package me.lilyorb.pipeme.mixin;
 
-import me.lilyorb.pipeme.network.PipeManager;
+import me.lilyorb.pipeme.core.network.PipeManager;
 import net.minecraftforge.energy.EnergyStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

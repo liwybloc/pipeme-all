@@ -1,42 +1,29 @@
 package me.lilyorb.pipeme.client;
 
-import me.lilyorb.pipeme.core.routing.VisualSync;
 import me.lilyorb.pipeme.core.client.VisualClient;
-
+import me.lilyorb.pipeme.core.client.PipeCoreIcons;
 import me.lilyorb.pipeme.PipeMe;
-import me.lilyorb.pipeme.block.PipeBlock;
-import me.lilyorb.pipeme.core.routing.ArrowLayout;
-import me.lilyorb.pipeme.core.routing.VisualArrow;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderType;
+import me.lilyorb.pipeme.core.block.PipeBlock;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ModelEvent;
-import net.minecraftforge.client.model.BakedModelWrapper;
 import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.client.model.data.ModelProperty;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
-import java.util.*;
+import java.util.List;
 
 @Mod.EventBusSubscriber(modid=PipeMe.MODID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class PipeVisualModel extends me.lilyorb.pipeme.core.client.PipeModel {
     private static final Materials MATERIALS = new Materials(new ResourceLocation(PipeMe.MODID,"block/routing_arrow"),new ResourceLocation(PipeMe.MODID,"block/routing_collar"),PipeCoreIcons::clear);
-    private static final Object HEAD_LOCK = new Object();
-    private static final int[][] HEADS = new int[4096][];
     public PipeVisualModel(final BakedModel original) { super(original,MATERIALS); }
     public static void clear() { MATERIALS.clear(); }
     @SubscribeEvent public static void colors(final net.minecraftforge.client.event.RegisterColorHandlersEvent.Block event) {
@@ -58,34 +45,8 @@ public final class PipeVisualModel extends me.lilyorb.pipeme.core.client.PipeMod
     }
     @Override public ModelData getModelData(final BlockAndTintGetter level, final BlockPos position, final BlockState state, final ModelData data) {
         final int[] cached = VisualClient.CACHE.get(SectionPos.asLong(position),me.lilyorb.pipeme.core.routing.VisualSync.local(position.asLong()));
-        final int[] arrows = display(state,cached);
-        int[] visible = arrows;
-        if (!PipeBlock.functional(state)) for (int i = 0; i < arrows.length; i++) {
-            if (VisualArrow.channels(arrows[i]) == 0) continue;
-            if (visible == arrows) visible = arrows.clone();
-            visible[i] = arrows[i] & ~0xffff;
-        }
-        return this.originalModel.getModelData(level,position,state,data).derive().with(ARROWS,visible).build();
-    }
-    private static int[] display(final BlockState state, final int[] cached) {
-        int providers = 0, destinations = 0, present = 0;
-        for (int face = 0; face < 6; face++) {
-            final PipeBlock.Connection connection = state.getValue(PipeBlock.FACES[face]);
-            if (connection == PipeBlock.Connection.PROVIDER) providers |= 1 << face;
-            if (connection == PipeBlock.Connection.DESTINATION) destinations |= 1 << face;
-        }
-        for (final int arrow : cached) if (VisualArrow.head(arrow)) present |= 1 << VisualArrow.arm(arrow);
-        final int missing = (providers | destinations) & ~present;
-        if (missing == 0) return cached;
-        final int key = (providers & missing) | (destinations & missing) << 6;
-        final int[] fallback;
-        synchronized (HEAD_LOCK) {
-            if (HEADS[key] == null) HEADS[key] = ArrowLayout.heads(providers & missing,destinations & missing);
-            fallback = HEADS[key];
-        }
-        if (cached.length == 0) return fallback;
-        final int[] combined = Arrays.copyOf(cached,cached.length + fallback.length);
-        System.arraycopy(fallback,0,combined,cached.length,fallback.length); return combined;
+        return this.originalModel.getModelData(level,position,state,data).derive()
+                .with(ARROWS,me.lilyorb.pipeme.core.client.PipeVisualState.visible(state,cached)).build();
     }
     @Override protected List<BakedQuad> extraGeometry(final BlockState state, final int[] arrows) { return PipeCoreIcons.geometry(state,arrows); }
 }

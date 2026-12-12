@@ -1,8 +1,8 @@
 package me.lilyorb.pipeme.client;
 
 import me.lilyorb.pipeme.PipeMe;
-import me.lilyorb.pipeme.block.PipeBlock;
-import me.lilyorb.pipeme.item.TierPipeItem;
+import me.lilyorb.pipeme.core.block.PipeBlock;
+import me.lilyorb.pipeme.core.item.TierPipeItem;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;

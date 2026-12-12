@@ -150,6 +150,7 @@ public final class ForgeAdapters {
     };
 
     public static final ResourceAdapter ENERGY = new Adapter<IEnergyStorage>(ForgeCapabilities.ENERGY) {
+        @Override public String resourceId(final Payload payload) { return "minecraft:energy"; }
         @Override protected ResourcePort wrap(final IEnergyStorage handler, final BlockEntity machine, final LazyOptional<IEnergyStorage> optional, final ResourceFilter filter) {
             return new Port<IEnergyStorage>(handler, machine, optional, filter) {
                 @Override public boolean canInsert() { return this.handler.canReceive(); }

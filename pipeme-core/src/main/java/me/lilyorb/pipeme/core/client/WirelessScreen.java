@@ -1,7 +1,7 @@
-package me.lilyorb.pipeme.client;
+package me.lilyorb.pipeme.core.client;
 
-import me.lilyorb.pipeme.wireless.WirelessMenu;
-import me.lilyorb.pipeme.wireless.WirelessPackets;
+import me.lilyorb.pipeme.core.wireless.WirelessMenu;
+import me.lilyorb.pipeme.core.wireless.WirelessPackets;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -11,6 +11,11 @@ import net.minecraft.world.entity.player.Inventory;
 import org.lwjgl.glfw.GLFW;
 
 public final class WirelessScreen extends AbstractContainerScreen<WirelessMenu> {
+    private static net.minecraft.resources.ResourceLocation texture;
+    public static void configure(final net.minecraft.resources.ResourceLocation value) {
+        if (texture != null) throw new IllegalStateException("Wireless screen already configured");
+        texture = java.util.Objects.requireNonNull(value);
+    }
     private EditBox key;
     private Button access;
     private boolean privateChannel;
@@ -35,7 +40,7 @@ public final class WirelessScreen extends AbstractContainerScreen<WirelessMenu> 
         this.key.setValue(state.key()); this.privateChannel = state.privateChannel(); this.access.setMessage(this.accessText());
     }
     @Override protected void renderBg(final GuiGraphics graphics, final float partialTick, final int mouseX, final int mouseY) {
-        graphics.blit(new net.minecraft.resources.ResourceLocation("pipeme","textures/gui/wireless.png"),this.leftPos,this.topPos,0,0,this.imageWidth,this.imageHeight);
+        graphics.blit(texture,this.leftPos,this.topPos,0,0,this.imageWidth,this.imageHeight);
     }
     @Override protected void renderLabels(final GuiGraphics graphics, final int mouseX, final int mouseY) {
         graphics.drawString(this.font, this.title, 8, 6, 0x404040, false);

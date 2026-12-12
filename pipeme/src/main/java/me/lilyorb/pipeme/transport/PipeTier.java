@@ -2,7 +2,7 @@ package me.lilyorb.pipeme.transport;
 
 import me.lilyorb.pipeme.network.ResourceType;
 
-public enum PipeTier {
+public enum PipeTier implements me.lilyorb.pipeme.core.transport.PipeRate {
     NONE("", 1, 20),
     STONE("stone", 2, 15),
     COPPER("copper", 4, 10),
@@ -25,9 +25,10 @@ public enum PipeTier {
     }
     public String id() { return this.id; }
     public int interval() { return this.interval; }
-    public int interval(final ResourceType type) { return type == ResourceType.ITEM ? this.interval : 1; }
+    public int interval(final me.lilyorb.pipeme.core.transport.ResourceKind kind) { return kind == ResourceType.ITEM ? this.interval : 1; }
     public boolean infinite() { return this == INFINITY; }
-    public long amount(final ResourceType type) {
+    public long amount(final me.lilyorb.pipeme.core.transport.ResourceKind kind) {
+        final ResourceType type = (ResourceType) kind;
         if (this.infinite()) return Long.MAX_VALUE;
         return switch (type) {
             case ITEM -> this.items;

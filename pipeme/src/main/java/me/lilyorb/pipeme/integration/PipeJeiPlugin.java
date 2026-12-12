@@ -18,7 +18,7 @@ public final class PipeJeiPlugin implements IModPlugin {
     @Override public void registerItemSubtypes(final mezz.jei.api.registration.ISubtypeRegistration registration) {
         // Only base PIPE has extra creative/search entries; JEI must distinguish their tags.
         registration.registerSubtypeInterpreter(PipeMe.TIER_PIPES.get(me.lilyorb.pipeme.transport.PipeTier.NONE).get().asItem(),
-                (stack,context) -> me.lilyorb.pipeme.item.TierPipeItem.variant(stack).getSerializedName());
+                (stack,context) -> me.lilyorb.pipeme.core.item.TierPipeItem.variant(stack).getSerializedName());
     }
     @Override public void registerGuiHandlers(final IGuiHandlerRegistration registration) {
         registration.addGhostIngredientHandler(PipeSettingsScreen.class,new GhostHandler());

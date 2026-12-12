@@ -13,10 +13,10 @@ A Minecraft Forge mod that pipes resources between blocks and dimensions. Suppor
 
 ## Structure
 
-| Module | Purpose                                                                      |
-|--------|------------------------------------------------------------------------------|
-| `pipeme-core` | Graph, routing, transport, and rendering without knowing what a resource 'is' |
-| `pipeme` | Resource implementations, registration, menus, and integrations              |
+| Module | Purpose |
+|--------|---------|
+| `pipeme-core` | Pipe blocks, graph, routing, transfer engine, saved state, visuals, wrench and wireless UI, and common configuration |
+| `pipeme` | Item, fluid, energy, and gas protocols; resource rates; mod registration and optional integrations |
 
 ## Dependencies
 

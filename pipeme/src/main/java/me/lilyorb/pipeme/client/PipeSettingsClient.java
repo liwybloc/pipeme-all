@@ -13,7 +13,10 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 public final class PipeSettingsClient {
     private PipeSettingsClient() { }
     @SubscribeEvent public static void setup(final FMLClientSetupEvent event) {
-        event.enqueueWork(() -> MenuScreens.register(PipeMe.PIPE_SETTINGS_MENU.get(),PipeSettingsScreen::new));
+        event.enqueueWork(() -> {
+            MenuScreens.register(PipeMe.PIPE_SETTINGS_MENU.get(),PipeSettingsScreen::new);
+            me.lilyorb.pipeme.core.client.WrenchScreen.register(PipeMe.WRENCH_MENU.get());
+        });
     }
     public static void update(final PipeSettingsPackets.State state) {
         if (Minecraft.getInstance().screen instanceof final PipeSettingsScreen screen && screen.getMenu().containerId == state.menu()) screen.sync(state);

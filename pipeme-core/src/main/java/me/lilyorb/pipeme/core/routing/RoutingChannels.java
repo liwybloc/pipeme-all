@@ -1,6 +1,6 @@
-package me.lilyorb.pipeme.routing;
+package me.lilyorb.pipeme.core.routing;
 
-import me.lilyorb.pipeme.network.ResourceType;
+import me.lilyorb.pipeme.core.transport.ResourceKind;
 import me.lilyorb.pipeme.core.transport.Payload;
 import me.lilyorb.pipeme.core.transport.ResourceAdapter;
 import me.lilyorb.pipeme.core.transport.ResourceFilter;
@@ -39,7 +39,7 @@ public final class RoutingChannels {
         if (profiles[index] == null) profiles[index] = new Profile(resources, ResourceFilter.load(filter.save()), mode);
         return profiles[index];
     }
-    public int resourceMask(boolean extracting, me.lilyorb.pipeme.core.transport.ResourceKind type, int fallback) {
+    public int resourceMask(boolean extracting, ResourceKind type, int fallback) {
         int mask = extracting ? extraction : insertion;
         if (profiles == null) return (fallback & 1 << type.ordinal()) != 0 ? mask : 0;
         int result = 0;
@@ -51,12 +51,12 @@ public final class RoutingChannels {
         return result;
     }
     public int eligible(boolean extracting, Payload payload, ResourceAdapter adapter, int fallbackResources,
-                        ResourceFilter fallbackFilter, boolean filtersEnabled) {
+                        ResourceFilter fallbackFilter, boolean filtersEnabled, boolean identityResource) {
         int mask = resourceMask(extracting,payload.type(),fallbackResources), result = 0;
         if (mask == 0) return 0;
         int legacy = -1;
         boolean legacyCalculated = false;
-        final boolean identityFilter = filtersEnabled && payload.type() != ResourceType.ENERGY;
+        final boolean identityFilter = filtersEnabled && identityResource;
         final String id = identityFilter ? adapter.resourceId(payload) : null;
         for (int bits = mask; bits != 0; bits &= bits - 1) {
             int color = Integer.numberOfTrailingZeros(bits);
@@ -71,7 +71,7 @@ public final class RoutingChannels {
         }
         return result;
     }
-    public static long resource(final int mask, final ResourceType type) { return (mask & 0xffffL) << (type.ordinal() * 16); }
+    public static long resource(final int mask, final ResourceKind type) { return (mask & 0xffffL) << (type.ordinal() * 16); }
     public static long resources(final int mask, final int resources) {
         long result = 0;
         for (int type = 0; type < 4; type++) if ((resources & 1 << type) != 0) result |= (mask & 0xffffL) << (type * 16);

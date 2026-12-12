@@ -1,7 +1,7 @@
 package me.lilyorb.pipeme.interop;
 
-import me.lilyorb.pipeme.network.PipeManager;
-import me.lilyorb.pipeme.network.PipeSavedData;
+import me.lilyorb.pipeme.core.network.PipeManager;
+import me.lilyorb.pipeme.core.network.PipeSavedData;
 import me.lilyorb.pipeme.network.ResourceType;
 import me.lilyorb.pipeme.transport.Adapters;
 import me.lilyorb.pipeme.core.transport.Payload;
@@ -10,7 +10,7 @@ import me.lilyorb.pipeme.core.transport.ResourcePort;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
-public final class ConduitBuffer implements ResourcePort {
+public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core.network.PipeConduitPort {
     private final ConduitEntity owner;
     private final ServerLevel level;
     private final BlockPos position;

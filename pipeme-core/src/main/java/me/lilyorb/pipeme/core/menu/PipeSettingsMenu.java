@@ -1,9 +1,9 @@
 package me.lilyorb.pipeme.menu;
 
 import me.lilyorb.pipeme.PipeMe;
-import me.lilyorb.pipeme.block.PipeBlock;
-import me.lilyorb.pipeme.network.PipeManager;
-import me.lilyorb.pipeme.network.PipeSavedData;
+import me.lilyorb.pipeme.core.block.PipeBlock;
+import me.lilyorb.pipeme.core.network.PipeManager;
+import me.lilyorb.pipeme.core.network.PipeSavedData;
 import me.lilyorb.pipeme.core.network.PipeState;
 import me.lilyorb.pipeme.network.ResourceType;
 import me.lilyorb.pipeme.transport.PipeTier;
@@ -112,7 +112,7 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
     }
     private static State snapshot(final ServerPlayer player, final BlockPos position, final int face, final int color, final boolean extracting) {
         final PipeSavedData.Face saved = PipeSavedData.get(player.serverLevel()).face(position.asLong(),face,true);
-        final PipeTier tier = PipeManager.get(player.serverLevel()).tier(position,face);
+        final PipeTier tier = (PipeTier) PipeManager.get(player.serverLevel()).tier(position,face);
         final boolean items = player.level().getBlockState(position).getBlock() instanceof final PipeBlock pipe
                 && (pipe.universal() || pipe.resourceType() == ResourceType.ITEM && tier.ordinal() >= PipeTier.DIAMOND.ordinal());
         final boolean functional = PipeBlock.functional(player.level().getBlockState(position));
