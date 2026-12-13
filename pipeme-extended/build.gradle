@@ -1,0 +1,39 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle'
+}
+
+version = project.mod_version
+group = project.mod_group_id
+base { archivesName = 'pipeme-extended' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+evaluationDependsOn(':pipeme-core')
+evaluationDependsOn(':pipeme')
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            mods {
+                pipeme_extended { source sourceSets.main }
+                pipeme_core { source project(':pipeme-core').sourceSets.main }
+                pipeme { source project(':pipeme').sourceSets.main }
+            }
+        }
+        client { }
+        server { args '--nogui' }
+    }
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation project(':pipeme-core')
+    runtimeOnly project(':pipeme')
+}
+
+tasks.named('jar', Jar) { finalizedBy 'reobfJar' }

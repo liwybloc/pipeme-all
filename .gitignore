@@ -16,7 +16,6 @@ pipeme/src/generated/
 pipeme/src/test/
 pipeme-core/build/
 pipeme-extended/build/
-pipeme-extended/
 *gradlew
 *gradlew.bat
 jar_out/
