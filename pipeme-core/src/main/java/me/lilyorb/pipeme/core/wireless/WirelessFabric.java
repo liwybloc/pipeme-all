@@ -90,7 +90,7 @@ public final class WirelessFabric {
     public static void policyChanged(final MinecraftServer server, final PipeNetworkAccess manager, final PipeGraph.Network network) {
         final WirelessFabric fabric = SERVERS.get(server); if (fabric == null) return;
         final Domain domain = fabric.routes.get(new Network(manager,network));
-        if (domain != null && domain.valid()) { domain.policyVersion++; domain.wakeCursor = 0; fabric.policyWakes.add(domain); }
+        if (domain != null && domain.valid()) { domain.policyVersion++; domain.gates.clear(); domain.wakeCursor = 0; fabric.policyWakes.add(domain); }
     }
     private final class Domain {
         private final long stamp;
@@ -101,11 +101,20 @@ public final class WirelessFabric {
         private final List<Network> networkView = Collections.unmodifiableList(this.networks);
         private final List<WirelessBridge> bridgeView = Collections.unmodifiableList(this.bridges);
         private final Channel[] channels = new Channel[8];
+        private final Map<Network,int[]> gates = new HashMap<>();
         private Domain(final long stamp) {
             this.stamp = stamp;
             for (int i = 0; i < 8; i++) this.channels[i] = new Channel(this);
         }
         private boolean valid() { return this.stamp == version; }
+        private int gate(final Network network, final boolean extracting, final me.lilyorb.pipeme.core.transport.ResourceKind type) {
+            final int[] values = this.gates.computeIfAbsent(network, ignored -> {
+                final int[] masks = new int[16]; Arrays.fill(masks,-1); return masks;
+            });
+            final int index = type.ordinal() * 2 + (extracting ? 0 : 1);
+            if (values[index] < 0) values[index] = network.manager.wirelessChannels(network.network,extracting,type);
+            return values[index];
+        }
     }
     private final class Channel implements TransferEngine.Destinations {
         private final Domain domain;
@@ -122,9 +131,17 @@ public final class WirelessFabric {
         @Override public ResourcePort get(final int index, final ResourcePort source, final me.lilyorb.pipeme.core.transport.Payload payload, final int channels) {
             if (!this.domain.valid()) return null;
             final Receiver receiver = this.receivers.get(index);
+            Network origin = null;
+            for (final Network network : this.domain.networks) if (network.network == source.networkIdentity()) { origin = network; break; }
             for (int attempt = 0; attempt < receiver.ports.size(); attempt++) {
                 final Access access = receiver.ports.get(Math.floorMod(receiver.cursor++,receiver.ports.size()));
-                final ResourcePort port = access.network.manager.wirelessPort(access.destination,source,payload,channels);
+                int allowed = channels;
+                if (origin != null && origin.network != access.network.network) {
+                    allowed &= this.domain.gate(origin,true,payload.type());
+                    allowed &= this.domain.gate(access.network,false,payload.type());
+                    if (allowed == 0) continue;
+                }
+                final ResourcePort port = access.network.manager.wirelessPort(access.destination,source,payload,allowed);
                 if (port != null) return port;
             }
             return null;

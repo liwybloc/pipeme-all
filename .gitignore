@@ -17,3 +17,4 @@ pipeme/src/test/
 pipeme-core/build/
 *gradlew
 *gradlew.bat
+jar_out/

@@ -11,6 +11,8 @@ import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import me.lilyorb.pipeme.core.block.PipeBlock;
 import me.lilyorb.pipeme.core.network.PipeManager;
+import me.lilyorb.pipeme.core.item.PipeWrenchItem;
+import me.lilyorb.pipeme.core.item.WrenchMenu;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.Direction;
@@ -43,6 +45,17 @@ public final class PipeEvents {
                 && event.getLevel().getBlockState(event.getPos()).getBlock() instanceof PipeBlock) {
             event.setUseBlock(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
         }
+    }
+
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void wrenchMenu(final net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (event.isCanceled() || event.getUseBlock() == net.minecraftforge.eventbus.api.Event.Result.DENY
+                || event.getUseItem() == net.minecraftforge.eventbus.api.Event.Result.DENY
+                || !event.getEntity().isShiftKeyDown() || !(event.getItemStack().getItem() instanceof PipeWrenchItem)
+                || PipeWrenchItem.isPipe(event.getLevel().getBlockState(event.getPos()))) return;
+        if (event.getEntity() instanceof final net.minecraft.server.level.ServerPlayer player) WrenchMenu.open(player,event.getHand());
+        event.setCancellationResult(net.minecraft.world.InteractionResult.sidedSuccess(event.getLevel().isClientSide));
+        event.setCanceled(true);
     }
 
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)

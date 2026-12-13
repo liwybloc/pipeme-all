@@ -35,6 +35,13 @@ public class WirelessPipeBlock extends PipeBlock {
         if (platform().passThrough(player.getItemInHand(hand))) return InteractionResult.PASS;
         final var offset = hit.getLocation().subtract(net.minecraft.world.phys.Vec3.atCenterOf(pos));
         if (Math.max(Math.abs(offset.x),Math.max(Math.abs(offset.y),Math.abs(offset.z))) > (CORE_MAX - CORE_MIN - 2) / 32.0 + 0.000001) {
+            if (Math.max(Math.abs(offset.x),Math.max(Math.abs(offset.y),Math.abs(offset.z))) <= (CORE_MAX - CORE_MIN) / 32.0 + 0.000001) {
+                final int face = face(state,pos,hit.getLocation()).get3DDataValue();
+                if (state.getValue(FACES[face]) == Connection.CONNECTED) {
+                    if (player instanceof final ServerPlayer server) return this.openSettings(server,pos,face) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+                    return InteractionResult.sidedSuccess(level.isClientSide);
+                }
+            }
             return super.use(state,level,pos,player,hand,hit);
         }
         if (player instanceof final ServerPlayer server && level.getBlockEntity(pos) instanceof final WirelessMenuAccess entity) {

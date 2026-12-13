@@ -9,6 +9,7 @@ public interface ResourcePort {
     boolean valid();
     Object identity();
     default Object handlerIdentity() { return this.identity(); }
+    default Object networkIdentity() { return null; }
     default boolean canInsert() { return true; }
     default boolean canExtract() { return true; }
     default double distanceTo(final ResourcePort destination) { return 0; }

@@ -33,7 +33,18 @@ public final class PipeSavedData extends SavedData {
     public static final int OTHER_CONFIGURED = 512;
     public static final class Face {
         public ResourceFilter filter = new ResourceFilter();
+        public ResourceFilter insertionFilter = new ResourceFilter();
         public int resources = 255;
+        public int insertionResources = 255;
+        public int linkMode = PipeState.BOTH;
+        public int linkExtractionChannels = 65535;
+        public int linkInsertionChannels = 65535;
+        public boolean linkConfigured;
+        public ResourceFilter filter(final boolean extracting) { return extracting ? this.filter : this.insertionFilter; }
+        public int resources(final boolean extracting) { return extracting ? this.resources : this.insertionResources; }
+        public void resources(final boolean extracting, final int value) {
+            if (extracting) this.resources = value & 255; else this.insertionResources = value & 255;
+        }
         public me.lilyorb.pipeme.core.routing.RoutingChannels routing;
         public long insertionWindow = Long.MIN_VALUE;
         public long insertionSpent;
@@ -45,7 +56,7 @@ public final class PipeSavedData extends SavedData {
         public int extractionChannels() { return this.routing == null ? 1 : this.routing.extraction; }
         public int insertionChannels() { return this.routing == null ? 1 : this.routing.insertion; }
         public int colorMask(boolean extracting, ResourceKind type) {
-            return routing == null ? ((resources & 1 << type.ordinal()) != 0 ? 1 : 0) : routing.resourceMask(extracting,type,resources);
+            return routing == null ? ((resources(extracting) & 1 << type.ordinal()) != 0 ? 1 : 0) : routing.resourceMask(extracting,type,resources(extracting));
         }
         public boolean resourceEnabled(ResourceKind type) {
             return (colorMask(true,type) | colorMask(false,type)) != 0;
@@ -87,7 +98,10 @@ public final class PipeSavedData extends SavedData {
     public void placement(final long pos, final int settings) {
         this.placements.put(pos,settings & DEFAULT_PLACEMENT);
         final Face[] faces = this.faces.get(pos);
-        if (faces != null) for (final Face face : faces) if (face != null) face.resources = settings & 255;
+        if (faces != null) for (final Face face : faces) if (face != null) {
+            face.resources = settings & 255;
+            face.insertionResources = settings & 255;
+        }
         this.setDirty();
     }
     public boolean expandResources(final long pos, final int resources) {
@@ -130,7 +144,11 @@ public final class PipeSavedData extends SavedData {
             values = new Face[6];
             this.faces.put(pos, values);
         }
-        if (values[direction] == null && create) { values[direction] = new Face(); values[direction].resources = this.resources(pos); }
+        if (values[direction] == null && create) {
+            values[direction] = new Face();
+            values[direction].resources = this.resources(pos);
+            values[direction].insertionResources = this.resources(pos);
+        }
         return values[direction];
     }
 
@@ -165,7 +183,7 @@ public final class PipeSavedData extends SavedData {
 
     @Override
     public CompoundTag save(final CompoundTag tag) {
-        tag.putInt("version", 7);
+        tag.putInt("version", 9);
         final long[] placementPositions = new long[this.placements.size()];
         final int[] placementSettings = new int[placementPositions.length];
         int placement = 0;
@@ -193,11 +211,17 @@ public final class PipeSavedData extends SavedData {
                 value.putByte("direction", (byte) direction);
                 value.putByte("channel", (byte) channel);
                 value.putByte("resources", (byte) face.resources);
+                value.putByte("insertionResources", (byte) face.insertionResources);
+                value.putByte("linkMode", (byte) face.linkMode);
+                value.putShort("linkExtractionChannels", (short) face.linkExtractionChannels);
+                value.putShort("linkInsertionChannels", (short) face.linkInsertionChannels);
+                value.putBoolean("linkConfigured", face.linkConfigured);
                 if (channel == 0 && face.routing != null) value.put("routing",face.routing.save());
                 value.putLong("insertionWindow",face.insertionWindow); value.putLong("insertionSpent",face.insertionSpent);
                 value.putInt("heldChannels",face.heldChannels);
                 value.putLong("conduitWindow",face.conduitWindow); value.putLong("conduitSpent",face.conduitSpent);
                 value.put("filter", face.filter.save());
+                value.put("insertionFilter", face.insertionFilter.save());
                 value.putLong("window", face.window);
                 value.putLong("remaining", face.remaining);
                 value.putLong("allowance", face.allowance);
@@ -252,7 +276,14 @@ public final class PipeSavedData extends SavedData {
             if (value.contains("bridgeOutput",Tag.TAG_COMPOUND)) face.bridgeOutput = value.getCompound("bridgeOutput").copy();
             if (value.contains("bridge",Tag.TAG_COMPOUND)) face.bridge = value.getCompound("bridge").copy();
             face.resources = value.contains("resources") ? value.getByte("resources") & 255 : 15;
+            face.insertionResources = value.contains("insertionResources") ? value.getByte("insertionResources") & 255 : face.resources;
+            face.linkMode = value.contains("linkMode") ? value.getByte("linkMode") & 3 : PipeState.BOTH;
+            face.linkExtractionChannels = value.contains("linkExtractionChannels") ? value.getShort("linkExtractionChannels") & 65535 : 65535;
+            face.linkInsertionChannels = value.contains("linkInsertionChannels") ? value.getShort("linkInsertionChannels") & 65535 : 65535;
+            face.linkConfigured = value.getBoolean("linkConfigured");
             face.filter = ResourceFilter.load(value.getCompound("filter"));
+            face.insertionFilter = value.contains("insertionFilter",Tag.TAG_COMPOUND)
+                    ? ResourceFilter.load(value.getCompound("insertionFilter")) : ResourceFilter.load(face.filter.save());
             if (channel == 0 && value.contains("routing",Tag.TAG_COMPOUND)) face.routing = me.lilyorb.pipeme.core.routing.RoutingChannels.load(value.getCompound("routing"));
             face.insertionWindow = value.contains("insertionWindow") ? value.getLong("insertionWindow") : Long.MIN_VALUE;
             face.insertionSpent = Math.max(0,value.getLong("insertionSpent"));

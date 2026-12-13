@@ -42,9 +42,8 @@ public class ConduitEntity extends BlockEntity implements me.lilyorb.pipeme.core
         final var face = settings.face(this.worldPosition.asLong(),side.get3DDataValue(),false);
         final int mode = settings.configuration(this.worldPosition.asLong()) >>> (side.get3DDataValue() * 2) & 3;
         if (mode == PipeState.DISCONNECTED) return 0;
-        final boolean functional = PipeBlock.functional(this.getBlockState());
-        final boolean extraction = face == null || (functional ? face.colorMask(true,type) != 0 : (face.resources & 1 << type.ordinal()) != 0);
-        final boolean insertion = face == null || (functional ? face.colorMask(false,type) != 0 : (face.resources & 1 << type.ordinal()) != 0);
+        final boolean extraction = face == null || face.colorMask(true,type) != 0;
+        final boolean insertion = face == null || face.colorMask(false,type) != 0;
         return (PipeState.extracts(mode) && extraction ? 1 : 0) | (PipeState.inserts(mode) && insertion ? 2 : 0);
     }
     private boolean configured(final Direction side, final ResourceKind type) { return this.roles(side,type) != 0; }

@@ -155,10 +155,14 @@ public final class ForgeAdapters {
                 @Override public boolean canInsert() { return this.handler.canReceive(); }
                 @Override public boolean canExtract() { return this.handler.canExtract(); }
                 @Override public int slots() { return 1; }
-                @Override public Payload sample(final int slot, final long maximum) { return energy(Math.min(maximum, this.handler.getEnergyStored())); }
-                @Override public Payload extract(final int slot, final Payload resource, final long maximum, final boolean simulate) { return energy(this.handler.extractEnergy(limit(maximum), simulate)); }
+                @Override public Payload sample(final int slot, final long maximum) {
+                    return this.handler.canExtract() ? energy(Math.min(maximum, this.handler.getEnergyStored())) : null;
+                }
+                @Override public Payload extract(final int slot, final Payload resource, final long maximum, final boolean simulate) {
+                    return this.handler.canExtract() ? energy(this.handler.extractEnergy(limit(maximum), simulate)) : null;
+                }
                 @Override public long insert(final Payload resource, final boolean simulate) {
-                    return resource.type() == ResourceType.ENERGY ? this.handler.receiveEnergy(limit(resource.amount()), simulate) : 0;
+                    return resource.type() == ResourceType.ENERGY && this.handler.canReceive() ? this.handler.receiveEnergy(limit(resource.amount()), simulate) : 0;
                 }
             };
         }

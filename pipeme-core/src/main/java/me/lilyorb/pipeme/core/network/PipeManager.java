@@ -74,6 +74,8 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     private final TimingWheel<Endpoint> scheduler = new TimingWheel<>();
     private final TimingWheel<Probe> retry = new TimingWheel<>();
     private final TransferEngine transfers = new TransferEngine();
+    private record LinkPolicy(long topology, long endpoints, boolean active) { }
+    private final Map<PipeGraph.Network,LinkPolicy> linkPolicies = new java.util.WeakHashMap<>();
     private final it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap<Wake> wakes = new it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap<>();
     private final IdentityHashMap<Object, ObjectArrayList<Endpoint>> storagePorts = new IdentityHashMap<>();
     private final ConcurrentLinkedQueue<Object> storageNotices = new ConcurrentLinkedQueue<>();
@@ -113,7 +115,15 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     }
 
     public void queue(final BlockPos pos) { this.mutations.add(pos.asLong()); WirelessFabric.invalidate(this.level.getServer()); }
-    public void neighbor(final BlockPos pos) { this.refresh.add(pos.asLong()); }
+    public void neighbor(final BlockPos pos) {
+        final int pipe = this.graph.index(pos.asLong());
+        if (pipe < 0) { this.queue(pos); return; }
+        for (int face = 0; face < 6; face++) if (this.graph.needsRepair(pipe,face)) {
+            this.mutations.add(pos.asLong());
+            return;
+        }
+        this.refresh.add(pos.asLong());
+    }
 
     public ItemStack upgradeStack(final BlockPos position, final int face) {
         final PipeSavedData.Face saved = this.data.face(position.asLong(), face, false);
@@ -238,7 +248,9 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     }
 
     public void filter(final BlockPos position, final int face, final String entry, final boolean deny) {
-        this.data.face(position.asLong(), face, true).filter.set(entry, deny);
+        final PipeSavedData.Face settings = this.data.face(position.asLong(), face, true);
+        settings.filter.set(entry, deny);
+        settings.insertionFilter.set(entry, deny);
         this.settingsChanged(position, face);
     }
 
@@ -269,7 +281,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     }
 
     private static int colorMask(final PipeSavedData.Face settings, final boolean functional, final boolean extracting, final ResourceKind type) {
-        return functional ? settings.colorMask(extracting,type) : (settings.resources & 1 << type.ordinal()) != 0 ? 1 : 0;
+        return functional ? settings.colorMask(extracting,type) : (settings.resources(extracting) & 1 << type.ordinal()) != 0 ? 1 : 0;
     }
     public void routingChanged(final BlockPos position, final int face) {
         final var settings = this.data.face(position.asLong(),face,false);
@@ -299,6 +311,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             final PipeSavedData.Face saved = this.data.face(position.asLong(), face, false);
             if (saved == null) continue;
             saved.filter.set("", true);
+            saved.insertionFilter.set("", true);
             saved.mode = TransferMode.ROUND_ROBIN;
             saved.settingsVersion++;
             if (saved.tier == 0) continue;
@@ -404,6 +417,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
                 this.graph.configure(pipe, face, mode);
                 if (this.graph.pending()) { this.mutations.add(packed); break; }
             }
+            if (!this.graph.pending()) for (int face = 0; face < 6; face++) if (this.graph.needsRepair(pipe,face)) {
+                this.graph.configure(pipe,face,PipeState.mode(this.graph.state(pipe),face));
+                if (this.graph.pending()) { this.mutations.add(packed); break; }
+            }
         }
         final boolean functional = BasePipeBlock.functional(state);
         if (this.graph.functional(pipe) != functional) {
@@ -420,6 +437,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     private void refresh(final long packed) {
         final int pipe = this.graph.index(packed);
         if (pipe < 0) return;
+        for (int face = 0; face < 6; face++) if (this.graph.needsRepair(pipe,face)) {
+            this.mutations.add(packed);
+            return;
+        }
         final BlockPos pos = BlockPos.of(packed);
         if (!this.loaded(pos)) return;
         final PipeBlockAccess block = (PipeBlockAccess) this.level.getBlockState(pos).getBlock();
@@ -447,7 +468,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
                     continue;
                 }
                 PipeSavedData.Face saved = block.universal() ? this.data.channel(packed,face,type,false) : settings;
-                final ResourceFilter filter = settings.filter;
+                final ResourceFilter filter = UNFILTERED;
                 final Endpoint existing = this.endpoints.get(key);
                 final PipeWirelessAccess wireless = this.level.getBlockEntity(pos) instanceof final PipeWirelessAccess bridge ? bridge : null;
                 if (existing != null && existing.functional == functional && existing.identity() == (conduitFace ? conduit.peerIdentity(machine,DIRECTIONS[face]) : machine)
@@ -567,7 +588,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             if (this.refresh.isEmpty()) this.scheduler.run(now, PipeConfig.PROVIDERS.get(), this.transferDeadline, this::transfer);
             else this.scheduler.run(now, 0, this.transferDeadline, this::transfer);
         } else this.scheduler.run(now, 0, this.transferDeadline, this::transfer);
-        int visuals = PipeConfig.ENDPOINTS.get();
+        int visuals = Math.min(PipeConfig.ENDPOINTS.get(), this.visuals.size());
         while (!this.visuals.isEmpty() && visuals-- > 0 && System.nanoTime() < deadline) this.visual(this.visuals.removeFirstLong());
         if (PipeConfig.DIAGNOSTICS.get()) this.lastNanos = System.nanoTime() - started + this.notificationNanos;
         this.ticking = false;
@@ -579,14 +600,23 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         final int pipe = this.graph.index(packed);
         if (pipe < 0) return;
 
-        if (this.refresh.contains(packed)) { this.visuals.add(packed); return; }
+        final boolean pending = this.refresh.contains(packed);
         final BlockPos pos = BlockPos.of(packed);
         if (!this.loaded(pos)) return;
         final BlockState state = this.level.getBlockState(pos);
         if (!(state.getBlock() instanceof PipeBlockAccess)) return;
-        final int masks = this.graph.state(pipe);
+        int masks = this.graph.state(pipe);
+        if (pending) {
+            masks &= 63;
+            for (int face = 0; face < 6; face++) {
+                final BasePipeBlock.Connection connection = state.getValue(BasePipeBlock.FACES[face]);
+                if (connection == BasePipeBlock.Connection.PROVIDER) masks |= 1 << (6 + face);
+                else if (connection == BasePipeBlock.Connection.DESTINATION) masks |= 1 << (12 + face);
+            }
+        }
         final BlockState visual = BasePipeBlock.visual(state, masks);
         if (visual != state) this.level.setBlock(pos, visual, 2);
+        if (pending) this.visuals.add(packed);
     }
 
     private void transfer(final Endpoint endpoint) {
@@ -670,6 +700,13 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     public ServerLevel level() { return this.level; }
     public void visualEndpoints(final int pipe, final int vertex, final me.lilyorb.pipeme.core.routing.VisualGraph target,
                                 final me.lilyorb.pipeme.core.routing.VisualRouting.Identities identities) {
+        if (this.graph.wireless(pipe)) for (int face = 0; face < 6; face++) {
+            if (this.graph.neighbor(pipe,face) < 0) continue;
+            final PipeSavedData.Face settings = this.data.face(this.graph.position(pipe),face,false);
+            if (settings != null) target.link(vertex,face,
+                    PipeState.extracts(settings.linkMode) ? settings.linkExtractionChannels : 0,
+                    PipeState.inserts(settings.linkMode) ? settings.linkInsertionChannels : 0);
+        }
         if ((this.graph.state(pipe) & 0x3ffc0) == 0) return;
         final long position = this.graph.position(pipe);
         final boolean functional = this.graph.functional(pipe);
@@ -691,6 +728,75 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     public boolean visualReady() { return this.wirelessReady() && this.refresh.isEmpty() && this.invalidated.isEmpty(); }
     public boolean wirelessReady() { return !this.graph.pending() && this.mutations.isEmpty() && this.scans.isEmpty(); }
     public PipeGraph.Network wirelessNetwork(final BlockPos pos) { final int pipe = this.graph.index(pos.asLong()); return pipe < 0 ? null : this.graph.network(pipe); }
+    public int wirelessChannels(final PipeGraph.Network network, final boolean extracting, final ResourceKind type) {
+        int channels = 0;
+        boolean linked = false;
+        for (int member = 0; member < network.members.size(); member++) {
+            final int pipe = network.members.getInt(member);
+            if (!this.graph.wireless(pipe)) continue;
+            final long position = this.graph.position(pipe);
+            for (int face = 0; face < 6; face++) {
+                if (this.graph.neighbor(pipe,face) < 0) continue;
+                linked = true;
+                final PipeSavedData.Face settings = this.data.face(position,face,false);
+                if (settings == null) return 65535;
+                final int role = settings.linkMode;
+                if (extracting ? !PipeState.extracts(role) : !PipeState.inserts(role)) continue;
+                if ((settings.resources(extracting) & 1 << type.ordinal()) == 0) continue;
+                channels |= extracting ? settings.linkExtractionChannels : settings.linkInsertionChannels;
+            }
+        }
+        return linked ? channels : 65535;
+    }
+    private boolean hasLinkPolicy(final PipeGraph.Network network) {
+        final LinkPolicy cached = this.linkPolicies.get(network);
+        if (cached != null && cached.topology == network.topologyVersion && cached.endpoints == network.endpointVersion) return cached.active;
+        boolean active = false;
+        for (int member = 0; member < network.members.size() && !active; member++) {
+            final int pipe = network.members.getInt(member);
+            if (!this.graph.wireless(pipe)) continue;
+            final long position = this.graph.position(pipe);
+            for (int face = 0; face < 6; face++) {
+                if (this.graph.neighbor(pipe,face) < 0) continue;
+                final PipeSavedData.Face settings = this.data.face(position,face,false);
+                if (settings != null && settings.linkConfigured) { active = true; break; }
+            }
+        }
+        this.linkPolicies.put(network,new LinkPolicy(network.topologyVersion,network.endpointVersion,active));
+        return active;
+    }
+    private int localChannels(final int source, final int destination, final ResourceKind type, final int requested) {
+        if (requested == 0) return 0;
+        final PipeGraph.Network network = this.graph.network(source);
+        if (network != this.graph.network(destination)) return 0;
+        if (!this.hasLinkPolicy(network)) return requested;
+        final it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap visited = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
+        final java.util.ArrayDeque<Long> pending = new java.util.ArrayDeque<>();
+        pending.add(((long) requested << 32) | (source & 0xffffffffL));
+        while (!pending.isEmpty()) {
+            final long step = pending.removeFirst();
+            final int pipe = (int) step, channels = (int) (step >>> 32) & ~visited.get(pipe);
+            if (channels == 0) continue;
+            visited.put(pipe,visited.get(pipe) | channels);
+            if (pipe == destination) return channels;
+            for (int face = 0; face < 6; face++) {
+                final int next = this.graph.neighbor(pipe,face);
+                if (next < 0) continue;
+                int allowed = channels;
+                if (this.graph.wireless(pipe)) allowed &= this.linkChannels(pipe,face,false,type);
+                if (this.graph.wireless(next)) allowed &= this.linkChannels(next,face ^ 1,true,type);
+                if ((allowed & ~visited.get(next)) != 0) pending.add(((long) allowed << 32) | (next & 0xffffffffL));
+            }
+        }
+        return 0;
+    }
+    private int linkChannels(final int pipe, final int face, final boolean extracting, final ResourceKind type) {
+        final PipeSavedData.Face settings = this.data.face(this.graph.position(pipe),face,false);
+        if (settings == null) return 65535;
+        if (extracting ? !PipeState.extracts(settings.linkMode) : !PipeState.inserts(settings.linkMode)) return 0;
+        if ((settings.resources(extracting) & 1 << type.ordinal()) == 0) return 0;
+        return extracting ? settings.linkExtractionChannels : settings.linkInsertionChannels;
+    }
     public ResourcePort wirelessPort(final PipeGraph.Destination destination) {
         if (destination.ports.isEmpty()) return null;
         return this.endpoints.get(destination.ports.getInt(Math.floorMod(destination.cursor++, destination.ports.size())));
@@ -897,10 +1003,14 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         private boolean filtersEnabled() { return this.blockTier != null || this.type != platform.sharedKind() || this.tier().ordinal() >= platform.diamondTier(); }
         private int eligible(final boolean extracting, final Payload payload) {
             if (payload.type() != this.type || (extracting ? !this.provider : !this.destination)) return 0;
-            if (this.functional && this.settings.routing != null) return this.settings.routing.eligible(extracting,payload,this.adapter,this.settings.resources,this.settings.filter,this.filtersEnabled(),platform.filterable(payload.type()));
+            if (this.functional && this.settings.routing != null) return this.port.allows(payload)
+                    ? this.settings.routing.eligible(extracting,payload,this.adapter,this.settings.resources(extracting),this.settings.filter(extracting),this.filtersEnabled(),platform.filterable(payload.type())) : 0;
             if (this.colorMask(extracting) == 0) return 0;
-            this.settings.filter.enabled(this.filtersEnabled());
-            return this.port.allows(payload) ? 1 : 0;
+            if (!this.port.allows(payload)) return 0;
+            if (!this.filtersEnabled() || !platform.filterable(payload.type())) return 1;
+            final ResourceFilter filter = this.settings.filter(extracting);
+            filter.enabled(true);
+            return filter.allows(this.adapter.resourceId(payload),tag -> this.adapter.resourceTag(payload,tag)) ? 1 : 0;
         }
         @Override public int extractionChannels(final Payload payload) { return this.eligible(true,payload)
                 & (this.port.handlerIdentity() instanceof final PipeConduitPort buffer ? buffer.channels() : 65535); }
@@ -911,11 +1021,15 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             return profile == null ? fallback : profile.mode;
         }
         @Override public boolean canRouteTo(final ResourcePort target, final Payload payload, final int channels) {
-
-            return this.identity() != target.identity() && this.handlerIdentity() != target.handlerIdentity()
-                    && (channels & target.insertionChannels(payload)) != 0;
+            if (this.identity() == target.identity() || this.handlerIdentity() == target.handlerIdentity()) return false;
+            final int shared = channels & target.insertionChannels(payload);
+            if (shared == 0) return false;
+            if (target instanceof final Endpoint endpoint && endpoint.network == this.network)
+                return localChannels(this.pipe,endpoint.pipe,payload.type(),shared) != 0;
+            return true;
         }
         @Override public Object handlerIdentity() { return this.port.handlerIdentity(); }
+        @Override public Object networkIdentity() { return this.network; }
         @Override public Object identity() { return this.port.identity(); }
         @Override public int slots() { return this.port.slots(); }
         @Override public Payload sample(final int slot, final long maximum) { return this.valid() ? this.port.sample(slot, maximum) : null; }

@@ -15,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
 import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
@@ -31,17 +32,25 @@ public class PipeWrenchItem extends Item {
         actions = Objects.requireNonNull(value);
     }
     public PipeWrenchItem(final Properties properties) { super(properties); }
+    public static boolean isPipe(final BlockState state) {
+        return state.getBlock() instanceof PipeBlock || PipeManager.platform().conduit(state);
+    }
 
     @Override public InteractionResultHolder<ItemStack> use(final Level level, final Player player, final InteractionHand hand) {
-        if (!player.isShiftKeyDown() || player.pick(player.getBlockReach(),1,false).getType() != net.minecraft.world.phys.HitResult.Type.MISS)
-            return InteractionResultHolder.pass(player.getItemInHand(hand));
-        if (player instanceof final ServerPlayer server) actions.openMenu(server,hand);
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand),level.isClientSide);
+        return InteractionResultHolder.pass(player.getItemInHand(hand));
     }
     @Override public void appendHoverText(final ItemStack stack, final Level level, final List<Component> tooltip, final TooltipFlag flags) {
         tooltip.add(Component.translatable("tooltip.pipeme.wrench.menu").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
-    @Override public @NotNull InteractionResult useOn(final UseOnContext context) { return configure(context); }
+    @Override public @NotNull InteractionResult useOn(final UseOnContext context) {
+        if (!isPipe(context.getLevel().getBlockState(context.getClickedPos()))) {
+            final Player player = context.getPlayer();
+            if (player == null || !player.isShiftKeyDown()) return InteractionResult.PASS;
+            if (player instanceof final ServerPlayer server) actions.openMenu(server,context.getHand());
+            return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
+        }
+        return configure(context);
+    }
     public static InteractionResult configure(final UseOnContext context) {
         if (!(context.getLevel().getBlockState(context.getClickedPos()).getBlock() instanceof PipeBlock)) return InteractionResult.PASS;
         if (context.getPlayer() == null || !context.getPlayer().mayBuild()) return InteractionResult.FAIL;

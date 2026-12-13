@@ -108,6 +108,14 @@ public final class PipeGraph {
         this.pages[pipe >>> 10].states[pipe & 1023] = next;
     }
     public int neighbor(final int pipe, final int face) { return this.pages[pipe >>> 10].adjacency[(pipe & 1023) * 6 + face]; }
+    public boolean needsRepair(final int pipe, final int face) {
+        final long pos = this.position(pipe);
+        final int other = PackedPosition.canStep(pos,face) ? this.index(PackedPosition.step(pos,face)) : -1;
+        final boolean connect = other >= 0 && this.compatible(pipe,other)
+                && PipeState.mode(this.state(pipe),face) != PipeState.DISCONNECTED
+                && PipeState.mode(this.state(other),face ^ 1) != PipeState.DISCONNECTED;
+        return this.neighbor(pipe,face) != (connect ? other : -1);
+    }
     public Network network(final int pipe) { return this.networks.get(this.pages[pipe >>> 10].networkIds[pipe & 1023]); }
     public ResourceKind type(final int pipe) { return this.types[this.pages[pipe >>> 10].types[pipe & 1023] & 7]; }
     public boolean wireless(final int pipe) { return (this.pages[pipe >>> 10].types[pipe & 1023] & 4096) != 0; }
@@ -273,15 +281,16 @@ public final class PipeGraph {
         this.pages[pipe >>> 10].states[pipe & 1023] = PipeState.configure(this.pages[pipe >>> 10].states[pipe & 1023], face, mode);
         final long pos = this.pages[pipe >>> 10].positions[pipe & 1023];
         final int other = PackedPosition.canStep(pos, face) ? this.index(PackedPosition.step(pos, face)) : -1;
-        final boolean linked = this.neighbor(pipe, face) >= 0;
+        final int linkedPeer = this.neighbor(pipe, face);
+        final boolean linked = linkedPeer >= 0;
         final boolean connect = other >= 0 && this.compatible(pipe,other)
                 && mode != PipeState.DISCONNECTED && PipeState.mode(this.pages[other >>> 10].states[other & 1023], face ^ 1) != PipeState.DISCONNECTED;
         final Network a = this.network(pipe);
         a.topologyVersion++;
         this.listener.topology(a);
-        if (linked && !connect) {
-            this.unlink(pipe, other, face);
-            this.work = new Search(a, new int[]{pipe, other}, 2);
+        if (linked && (!connect || linkedPeer != other)) {
+            this.unlink(pipe, linkedPeer, face);
+            this.work = new Search(a, new int[]{pipe, linkedPeer}, 2);
         } else if (!linked && connect) {
             this.link(pipe, other, face);
             final Network b = this.network(other);

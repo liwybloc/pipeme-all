@@ -11,7 +11,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class PipeSettingsPackets {
-    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation(PipeCore.CONTENT_NAMESPACE,"pipe_settings"), () -> "8", "8"::equals, "8"::equals);
+    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation(PipeCore.CONTENT_NAMESPACE,"pipe_settings"), () -> "9", "9"::equals, "9"::equals);
     public record Edit(int menu, PipeSettingsMenu.Action action, String entry, int color, boolean extracting) { }
     public record State(int menu, PipeSettingsMenu.State settings, String message) { }
     private PipeSettingsPackets() { }

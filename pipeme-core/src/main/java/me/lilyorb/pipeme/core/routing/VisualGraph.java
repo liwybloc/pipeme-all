@@ -19,6 +19,7 @@ public final class VisualGraph {
     public final PrimitivePages.Ints headProvider = new PrimitivePages.Ints();
     public final PrimitivePages.Ints headDestination = new PrimitivePages.Ints();
     public final PrimitivePages.Ints headRoles = new PrimitivePages.Ints();
+    public final PrimitivePages.Ints linkExtraction = new PrimitivePages.Ints(), linkInsertion = new PrimitivePages.Ints();
     public int size() { return this.positions.size(); }
     public int vertex(final int dimension, final long position, final boolean physical) {
         final int node = this.positions.add(position); this.dimensions.set(node,dimension); this.physical.set(node,physical ? 1 : 0); return node;
@@ -31,7 +32,15 @@ public final class VisualGraph {
         final int flags = this.physical.get(node);
         if ((flags & 2) != 0 || !VisualArrow.head(arrow) && (flags & (4 << VisualArrow.arm(arrow))) != 0)
             return arrow & ~0xffff;
-        return arrow;
+        if (VisualArrow.head(arrow)) return arrow;
+        final int index = node * 6 + VisualArrow.arm(arrow);
+        final int mask = VisualArrow.outward(arrow) ? this.linkInsertion.get(index) : this.linkExtraction.get(index);
+        return mask == 0 ? arrow : (arrow & ~0xffff) | (VisualArrow.channels(arrow) & (mask - 1));
+    }
+    public void link(final int node, final int face, final int extraction, final int insertion) {
+        final int index = node * 6 + face;
+        this.linkExtraction.set(index,(extraction & 65535) + 1);
+        this.linkInsertion.set(index,(insertion & 65535) + 1);
     }
     public void edge(final int from, final int to, final int arm) {
         if (arm < 6 && ((this.physical.get(from) | this.physical.get(to)) & 2) != 0)
@@ -55,5 +64,5 @@ public final class VisualGraph {
         final int index = node * 6 + face; this.headProvider.set(index,provider); this.headDestination.set(index,destination);
         this.headRoles.set(index,roles | (extractionResources & 255) << 2 | (insertionResources & 255) << 10);
     }
-    public long bytes() { return this.positions.bytes() + this.dimensions.bytes() + this.physical.bytes() + this.edges.bytes() + this.target.bytes() + this.next.bytes() + this.arms.bytes() + this.terminals.bytes() + this.terminalNext.bytes() + this.terminalOwner.bytes() + this.terminalFace.bytes() + this.providers.bytes() + this.destinations.bytes() + this.providersHigh.bytes() + this.destinationsHigh.bytes() + this.headProvider.bytes() + this.headDestination.bytes() + this.headRoles.bytes(); }
+    public long bytes() { return this.positions.bytes() + this.dimensions.bytes() + this.physical.bytes() + this.edges.bytes() + this.target.bytes() + this.next.bytes() + this.arms.bytes() + this.terminals.bytes() + this.terminalNext.bytes() + this.terminalOwner.bytes() + this.terminalFace.bytes() + this.providers.bytes() + this.destinations.bytes() + this.providersHigh.bytes() + this.destinationsHigh.bytes() + this.headProvider.bytes() + this.headDestination.bytes() + this.headRoles.bytes() + this.linkExtraction.bytes() + this.linkInsertion.bytes(); }
 }

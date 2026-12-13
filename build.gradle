@@ -5,3 +5,10 @@ plugins {
 
 tasks.named('assemble') { dependsOn ':pipeme-core:assemble', ':pipeme:assemble', ':pipeme-extended:assemble' }
 tasks.named('check') { dependsOn ':pipeme-core:check', ':pipeme:check', ':pipeme-extended:check' }
+
+def jarProjects = [project(':pipeme-core'), project(':pipeme'), project(':pipeme-extended')]
+tasks.register('jar', Copy) {
+    dependsOn jarProjects.collect { "${it.path}:reobfJar" }
+    from { jarProjects.collect { it.tasks.named('jar', Jar).get().archiveFile.get().asFile } }
+    into layout.projectDirectory.dir('jar_out')
+}

@@ -45,7 +45,9 @@ final class NativeStorage {
                     case HEAT_MEK -> new Methods(type,owner,type.getMethod("getTotalTemperature"),type.getMethod("getTotalHeatCapacity"),type.getMethod("getHeatCapacitorCount"),null,type.getMethod("handleHeat",double.class),null);
                     case HEAT_PNC -> new Methods(type,owner,type.getMethod("getTemperature"),type.getMethod("getThermalCapacity"),null,null,type.getMethod("addHeat",double.class),null);
                 };
-            } catch (ReflectiveOperationException | LinkageError failure) { LogUtils.getLogger().warn("Pipe Me Extended: incompatible {} integration ({})",mod,typeName,failure); }
+            } catch (ReflectiveOperationException | LinkageError failure) {
+                LogUtils.getLogger().warn("Pipe Me Extended: incompatible {} integration ({})",mod,typeName,failure);
+            }
             return methods;
         }
         @SuppressWarnings("unchecked")
@@ -97,6 +99,7 @@ final class NativeStorage {
             final double observed = temperature * capacity;
             if (!Double.isFinite(observed)) return Double.NaN;
             if (mode != Mode.HEAT_MEK) return observed;
+            assert machine.getLevel() != null;
             final long tick = machine.getLevel().getGameTime();
             synchronized (HEAT) {
                 final HeatState state = HEAT.get(handler);
