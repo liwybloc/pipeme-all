@@ -23,10 +23,18 @@ public enum PipeTier implements me.lilyorb.pipeme.core.transport.PipeRate {
         this.items = items;
         this.interval = interval;
     }
-    public String id() { return this.id; }
-    public int interval() { return this.interval; }
-    public int interval(final me.lilyorb.pipeme.core.transport.ResourceKind kind) { return kind == ResourceType.ITEM ? this.interval : 1; }
-    public boolean infinite() { return this == INFINITY; }
+    public String id() {
+        return this.id;
+    }
+    public int interval() {
+        return this.interval;
+    }
+    public int interval(final me.lilyorb.pipeme.core.transport.ResourceKind kind) {
+        return kind == ResourceType.ITEM ? this.interval : 1;
+    }
+    public boolean infinite() {
+        return this == INFINITY;
+    }
     public long amount(final me.lilyorb.pipeme.core.transport.ResourceKind kind) {
         if (this.infinite()) return Long.MAX_VALUE;
         if (!(kind instanceof ResourceType type)) return me.lilyorb.pipeme.core.transport.ResourceExtensions.amount(kind,this.ordinal());
@@ -37,6 +45,10 @@ public enum PipeTier implements me.lilyorb.pipeme.core.transport.PipeRate {
             case CHEMICAL -> 192L << (this.ordinal() * 3);
         };
     }
-    public static PipeTier fromId(final int id) { return id >= 0 && id < TIERS.length ? TIERS[id] : NONE; }
-    public PipeTier enabled(final boolean infinityEnabled) { return this == INFINITY && !infinityEnabled ? NETHER_STAR : this; }
+    public static PipeTier fromId(final int id) {
+        return id >= 0 && id < TIERS.length ? TIERS[id] : NONE;
+    }
+    public PipeTier enabled(final boolean infinityEnabled) {
+        return this == INFINITY && !infinityEnabled ? NETHER_STAR : this;
+    }
 }

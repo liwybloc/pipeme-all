@@ -20,7 +20,8 @@ public final class VisualClient {
     private static final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap PENDING = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
     private static long ticks;
     public static long rebuilds;
-    private VisualClient() { }
+    private VisualClient() {
+    }
     public static void receive(final VisualSync.Packet packet, final net.minecraft.network.Connection connection) {
         if (Minecraft.getInstance().getConnection() == null || Minecraft.getInstance().getConnection().getConnection() != connection) return;
         final var level = Minecraft.getInstance().level;
@@ -31,25 +32,38 @@ public final class VisualClient {
             CACHE.apply(packet);
         } else if (CACHE.apply(packet)) DIRTY.add(packet.section());
     }
-    @SubscribeEvent public static void tick(final TickEvent.ClientTickEvent event) {
+    @SubscribeEvent
+    public static void tick(final TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         final var minecraft = Minecraft.getInstance(); if (minecraft.level == null) { CACHE.clear(); DIRTY.clear(); PENDING.clear(); return; }
         ticks++;
         final var pending = PENDING.long2LongEntrySet().iterator();
         while (pending.hasNext()) {
             final var entry = pending.next(); final long section = entry.getLongKey();
-            if (minecraft.level.hasChunk(SectionPos.x(section),SectionPos.z(section))) { DIRTY.add(section); pending.remove(); }
-            else if (ticks >= entry.getLongValue()) { CACHE.removeSection(section); pending.remove(); }
+            if (minecraft.level.hasChunk(SectionPos.x(section),SectionPos.z(section))) {
+              DIRTY.add(section);
+              pending.remove();
+          }
+            else if (ticks >= entry.getLongValue()) {
+                CACHE.removeSection(section);
+                pending.remove();
+            }
         }
         final var iterator = DIRTY.iterator();
-        while (iterator.hasNext()) { final long section = iterator.nextLong(); minecraft.levelRenderer.setSectionDirty(SectionPos.x(section),SectionPos.y(section),SectionPos.z(section)); rebuilds++; }
+        while (iterator.hasNext()) {
+          final long section = iterator.nextLong();
+          minecraft.levelRenderer.setSectionDirty(SectionPos.x(section),SectionPos.y(section),SectionPos.z(section));
+          rebuilds++;
+      }
         DIRTY.clear();
     }
-    @SubscribeEvent public static void chunkUnloaded(final ChunkEvent.Unload event) {
+    @SubscribeEvent
+    public static void chunkUnloaded(final ChunkEvent.Unload event) {
         if (event.getLevel().isClientSide()) {
             final int x = event.getChunk().getPos().x, z = event.getChunk().getPos().z;
             CACHE.unload(x,z); PENDING.keySet().removeIf(key -> SectionPos.x(key) == x && SectionPos.z(key) == z);
         }
     }
-    @SubscribeEvent public static void levelUnloaded(final LevelEvent.Unload event) { if (event.getLevel().isClientSide()) { CACHE.clear(); DIRTY.clear(); PENDING.clear(); PipeModel.clearAll(); } }
+    @SubscribeEvent
+    public static void levelUnloaded(final LevelEvent.Unload event) { if (event.getLevel().isClientSide()) { CACHE.clear(); DIRTY.clear(); PENDING.clear(); PipeModel.clearAll(); } }
 }

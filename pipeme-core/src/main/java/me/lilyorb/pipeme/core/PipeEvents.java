@@ -37,9 +37,11 @@ public final class PipeEvents {
         if (wrench != null) throw new IllegalStateException("Pipe events already configured");
         wrench = java.util.Objects.requireNonNull(value);
     }
-    private PipeEvents() { }
+    private PipeEvents() {
+    }
 
-    @SubscribeEvent public static void interact(final net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+    @SubscribeEvent
+    public static void interact(final net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
         if (event.getUseBlock() != net.minecraftforge.eventbus.api.Event.Result.DENY
                 && event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND && event.getEntity().getMainHandItem().isEmpty()
                 && event.getLevel().getBlockState(event.getPos()).getBlock() instanceof PipeBlock) {
@@ -65,23 +67,34 @@ public final class PipeEvents {
                 || !wrench.wrench(event.getItemStack())) return;
         final var context = new net.minecraft.world.item.context.UseOnContext(event.getEntity(),event.getHand(),event.getHitVec());
         final var result = wrench.configure(context);
-        if (result != net.minecraft.world.InteractionResult.PASS) { event.setCancellationResult(result); event.setCanceled(true); }
+        if (result != net.minecraft.world.InteractionResult.PASS) {
+          event.setCancellationResult(result);
+          event.setCanceled(true);
+      }
     }
-    @SubscribeEvent public static void breakSpeed(final net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed event) {
+    @SubscribeEvent
+    public static void breakSpeed(final net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed event) {
         final var player = event.getEntity();
         if (event.getState().getBlock() instanceof PipeBlock && wrench.instant(player,player.getMainHandItem())) event.setNewSpeed(1000000);
     }
-    @SubscribeEvent public static void harvest(final net.minecraftforge.event.entity.player.PlayerEvent.HarvestCheck event) {
+    @SubscribeEvent
+    public static void harvest(final net.minecraftforge.event.entity.player.PlayerEvent.HarvestCheck event) {
         if (event.getTargetBlock().getBlock() instanceof PipeBlock && wrench.wrench(event.getEntity().getMainHandItem())) event.setCanHarvest(true);
     }
 
-    @SubscribeEvent public static void wirelessTick(final TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) { me.lilyorb.pipeme.core.wireless.WirelessFabric.tick(event.getServer()); me.lilyorb.pipeme.core.routing.VisualRouting.tick(event.getServer()); }
+    @SubscribeEvent
+    public static void wirelessTick(final TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+          me.lilyorb.pipeme.core.wireless.WirelessFabric.tick(event.getServer());
+          me.lilyorb.pipeme.core.routing.VisualRouting.tick(event.getServer());
+      }
     }
-    @SubscribeEvent public static void tick(final TickEvent.LevelTickEvent event) {
+    @SubscribeEvent
+    public static void tick(final TickEvent.LevelTickEvent event) {
         if (event.phase == TickEvent.Phase.END && event.level instanceof final ServerLevel level) PipeManager.get(level).tick();
     }
-    @SubscribeEvent public static void load(final ChunkEvent.Load event) {
+    @SubscribeEvent
+    public static void load(final ChunkEvent.Load event) {
         if (event.getLevel() instanceof final ServerLevel level && event.getChunk() instanceof final LevelChunk chunk) {
             level.getServer().execute(() -> {
                 final LevelChunk current = level.getChunkSource().getChunkNow(chunk.getPos().x, chunk.getPos().z);
@@ -89,7 +102,8 @@ public final class PipeEvents {
             });
         }
     }
-    @SubscribeEvent public static void chunkUnloaded(final ChunkEvent.Unload event) {
+    @SubscribeEvent
+    public static void chunkUnloaded(final ChunkEvent.Unload event) {
         if (event.getLevel() instanceof final ServerLevel level) {
             final var chunk = event.getChunk();
             final var pos = chunk.getPos();
@@ -99,15 +113,38 @@ public final class PipeEvents {
             });
         }
     }
-    @SubscribeEvent public static void levelUnloaded(final LevelEvent.Unload event) {
-        if (event.getLevel() instanceof final ServerLevel level) { me.lilyorb.pipeme.core.wireless.WirelessFabric.unload(level); me.lilyorb.pipeme.core.routing.VisualRouting.unload(level); PipeManager.unload(level); }
+    @SubscribeEvent
+    public static void levelUnloaded(final LevelEvent.Unload event) {
+        if (event.getLevel() instanceof final ServerLevel level) {
+          me.lilyorb.pipeme.core.wireless.WirelessFabric.unload(level);
+          me.lilyorb.pipeme.core.routing.VisualRouting.unload(level);
+          PipeManager.unload(level);
+      }
     }
-    @SubscribeEvent public static void stopped(final ServerStoppedEvent event) { me.lilyorb.pipeme.core.routing.VisualRouting.stop(event.getServer()); PipeManager.shutdown(); me.lilyorb.pipeme.core.wireless.WirelessFabric.stop(event.getServer()); }
+    @SubscribeEvent
+    public static void stopped(final ServerStoppedEvent event) {
+        me.lilyorb.pipeme.core.routing.VisualRouting.stop(event.getServer());
+        PipeManager.shutdown();
+        me.lilyorb.pipeme.core.wireless.WirelessFabric.stop(event.getServer());
+    }
 
-    @SubscribeEvent public static void commands(final RegisterCommandsEvent event) {
+    @SubscribeEvent
+    public static void commands(final RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("pipeme").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("stats").executes(context -> {
                     context.getSource().sendSuccess(() -> Component.literal(PipeManager.get(context.getSource().getLevel()).diagnostics() + "; " + me.lilyorb.pipeme.core.routing.VisualRouting.diagnostics(context.getSource().getServer()) + "; visualPackets=" + me.lilyorb.pipeme.core.routing.VisualSync.packets), false);
+                    return 1;
+                }))
+                .then(Commands.literal("stress").executes(context -> {
+                    final boolean enabled = PipeManager.stressEnabled(!PipeManager.stressEnabled());
+                    context.getSource().sendSuccess(() -> Component.literal("Pipe stress timing " + (enabled ? "enabled" : "disabled") + "."), false);
+                    if (enabled) {
+                        for (final ServerLevel level : context.getSource().getServer().getAllLevels()) PipeManager.get(level).resetStressDiagnostics();
+                    } else {
+                        for (final ServerLevel level : context.getSource().getServer().getAllLevels()) {
+                            context.getSource().sendSuccess(() -> Component.literal(PipeManager.get(level).stressDiagnostics()), false);
+                        }
+                    }
                     return 1;
                 }))
                 .then(Commands.literal("recovery").executes(context -> {

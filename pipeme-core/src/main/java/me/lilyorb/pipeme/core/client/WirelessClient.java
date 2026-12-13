@@ -11,8 +11,10 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 @Mod.EventBusSubscriber(modid = PipeCore.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class WirelessClient {
-    private WirelessClient() { }
-    @SubscribeEvent public static void setup(final FMLClientSetupEvent event) { event.enqueueWork(() -> {
+    private WirelessClient() {
+    }
+    @SubscribeEvent
+    public static void setup(final FMLClientSetupEvent event) { event.enqueueWork(() -> {
             if (!PipeCore.menusConfigured()) return;
         WirelessScreen.configure(new net.minecraft.resources.ResourceLocation(PipeCore.CONTENT_NAMESPACE,"textures/gui/wireless.png"));
         MenuScreens.register(PipeCore.wirelessMenu(), WirelessScreen::new);

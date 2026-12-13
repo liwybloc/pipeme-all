@@ -27,7 +27,9 @@ public class PipeBlock extends BasePipeBlock implements PipeBlockAccess, net.min
         boolean openSettings(ServerPlayer viewer, BlockPos position, int face);
     }
     private static Platform platform;
-    protected static Platform platform() { return platform; }
+    protected static Platform platform() {
+        return platform;
+    }
     public static void configure(final Platform value) {
         if (platform != null) throw new IllegalStateException("Pipe block already configured");
         platform = Objects.requireNonNull(value);
@@ -40,29 +42,48 @@ public class PipeBlock extends BasePipeBlock implements PipeBlockAccess, net.min
         this.resourceType = Objects.requireNonNull(resourceType);
         this.tier = tier;
     }
-    @Override public boolean universal() { return this.tier != null; }
-    @Override public PipeRate tier() { return this.tier; }
-    @Override public int connectionTier() { return this.tier == null ? 0 : this.tier.ordinal() + 1; }
-    @Override public ResourceKind resourceType() { return this.resourceType; }
-    protected boolean wireless() { return false; }
-    @Override public BlockEntity newBlockEntity(final BlockPos position, final BlockState state) {
+    @Override
+    public boolean universal() {
+        return this.tier != null;
+    }
+    @Override
+    public PipeRate tier() {
+        return this.tier;
+    }
+    @Override
+    public int connectionTier() {
+        return this.tier == null ? 0 : this.tier.ordinal() + 1;
+    }
+    @Override
+    public ResourceKind resourceType() {
+        return this.resourceType;
+    }
+    protected boolean wireless() {
+        return false;
+    }
+    @Override
+    public BlockEntity newBlockEntity(final BlockPos position, final BlockState state) {
         for (final var face : FACES) {
             final Connection connection = state.getValue(face);
             if (connection == Connection.PROVIDER || connection == Connection.DESTINATION) return platform.endpoint(position,state);
         }
         return null;
     }
-    @Override public BlockState getStateForPlacement(final BlockPlaceContext context) {
+    @Override
+    public BlockState getStateForPlacement(final BlockPlaceContext context) {
         return this.defaultBlockState().setValue(VARIANT,platform.variant(context.getItemInHand()))
                 .setValue(WATERLOGGED,context.getLevel().getFluidState(context.getClickedPos()).getType() == net.minecraft.world.level.material.Fluids.WATER);
     }
-    @Override public ItemStack getCloneItemStack(final BlockGetter level, final BlockPos pos, final BlockState state) {
+    @Override
+    public ItemStack getCloneItemStack(final BlockGetter level, final BlockPos pos, final BlockState state) {
         return platform.stack(this.asItem(),state.getValue(VARIANT));
     }
-    @Override protected boolean openSettings(final ServerPlayer viewer, final BlockPos position, final int face) {
+    @Override
+    protected boolean openSettings(final ServerPlayer viewer, final BlockPos position, final int face) {
         return platform.openSettings(viewer,position,face);
     }
-    @Override public void onPlace(final @NotNull BlockState state, final @NotNull Level level, final @NotNull BlockPos pos, final @NotNull BlockState old, final boolean moving) {
+    @Override
+    public void onPlace(final @NotNull BlockState state, final @NotNull Level level, final @NotNull BlockPos pos, final @NotNull BlockState old, final boolean moving) {
         super.onPlace(state,level,pos,old,moving);
         if (this.wireless()) return;
         boolean endpoint = false;

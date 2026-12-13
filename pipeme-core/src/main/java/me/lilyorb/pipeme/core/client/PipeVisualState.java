@@ -9,7 +9,8 @@ import java.util.Arrays;
 public final class PipeVisualState {
     private static final Object HEAD_LOCK = new Object();
     private static final int[][] HEADS = new int[4096][];
-    private PipeVisualState() { }
+    private PipeVisualState() {
+    }
     public static int[] visible(final BlockState state, final int[] cached) {
         final int[] arrows = display(state,cached);
         if (BasePipeBlock.functional(state)) return arrows;

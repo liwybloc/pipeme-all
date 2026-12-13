@@ -11,9 +11,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class WirelessPackets {
     private static SimpleChannel CHANNEL;
-    public record Configure(int menu, String key, boolean privateChannel) { }
-    public record State(int menu, String key, boolean privateChannel, String scope, String message) { }
-    private WirelessPackets() { }
+    public record Configure(int menu, String key, boolean privateChannel) {
+    }
+    public record State(int menu, String key, boolean privateChannel, String scope, String message) {
+    }
+    private WirelessPackets() {
+    }
     public static void register(final ResourceLocation id) {
         if (CHANNEL != null) throw new IllegalStateException("Wireless packets already registered");
         CHANNEL = NetworkRegistry.newSimpleChannel(id, () -> "1", "1"::equals, "1"::equals);
@@ -36,5 +39,7 @@ public final class WirelessPackets {
                     context.get().setPacketHandled(true);
                 }).add();
     }
-    public static void configure(final int menu, final String key, final boolean privateChannel) { CHANNEL.sendToServer(new Configure(menu, key, privateChannel)); }
+    public static void configure(final int menu, final String key, final boolean privateChannel) {
+        CHANNEL.sendToServer(new Configure(menu, key, privateChannel));
+    }
 }

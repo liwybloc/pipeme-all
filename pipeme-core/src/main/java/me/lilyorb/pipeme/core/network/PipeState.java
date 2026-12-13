@@ -7,10 +7,15 @@ public final class PipeState {
     public static final int BOTH = 3;
     public static final int NON_FUNCTIONAL = 1 << 30;
 
-    public static boolean extracts(final int mode) { return mode == PROVIDER || mode == BOTH; }
-    public static boolean inserts(final int mode) { return mode == AUTO || mode == BOTH; }
+    public static boolean extracts(final int mode) {
+        return mode == PROVIDER || mode == BOTH;
+    }
+    public static boolean inserts(final int mode) {
+        return mode == AUTO || mode == BOTH;
+    }
 
-    private PipeState() { }
+    private PipeState() {
+    }
 
     public static int mode(final int state, final int face) {
         return (state >>> (18 + face * 2)) & 3;

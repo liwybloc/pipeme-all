@@ -14,7 +14,8 @@ import net.minecraft.server.level.ServerLevel;
 import java.util.*;
 
 public final class WirelessFabric {
-    public record Network(PipeNetworkAccess manager, PipeGraph.Network network) { }
+    public record Network(PipeNetworkAccess manager, PipeGraph.Network network) {
+    }
     private static final Map<MinecraftServer, WirelessFabric> SERVERS = new IdentityHashMap<>();
     private final Set<WirelessBridge> bridges = new LinkedHashSet<>();
     private Map<Network, Domain> routes = Map.of();
@@ -23,16 +24,29 @@ public final class WirelessFabric {
     private Build build;
     private final LinkedHashSet<Domain> policyWakes = new LinkedHashSet<>();
 
-    private WirelessFabric() { }
-    public static WirelessFabric get(final MinecraftServer server) { return SERVERS.computeIfAbsent(server, ignored -> new WirelessFabric()); }
-    public static void remove(final MinecraftServer server, final WirelessBridge bridge) { final WirelessFabric fabric = SERVERS.get(server); if (fabric != null) fabric.remove(bridge); }
-    public static void invalidate(final MinecraftServer server) { final WirelessFabric fabric = SERVERS.get(server); if (fabric != null) fabric.version++; }
+    private WirelessFabric() {
+    }
+    public static WirelessFabric get(final MinecraftServer server) {
+        return SERVERS.computeIfAbsent(server, ignored -> new WirelessFabric());
+    }
+    public static void remove(final MinecraftServer server, final WirelessBridge bridge) {
+        final WirelessFabric fabric = SERVERS.get(server);
+        if (fabric != null) fabric.remove(bridge);
+    }
+    public static void invalidate(final MinecraftServer server) {
+        final WirelessFabric fabric = SERVERS.get(server);
+        if (fabric != null) fabric.version++;
+    }
     public static void unload(final ServerLevel level) {
         final WirelessFabric fabric = SERVERS.get(level.getServer());
         if (fabric != null && fabric.bridges.removeIf(bridge -> bridge.getLevel() == level)) fabric.version++;
     }
-    public static void stop(final MinecraftServer server) { SERVERS.remove(server); }
-    public void add(final WirelessBridge bridge) { if (this.bridges.add(bridge)) this.version++; }
+    public static void stop(final MinecraftServer server) {
+        SERVERS.remove(server);
+    }
+    public void add(final WirelessBridge bridge) {
+        if (this.bridges.add(bridge)) this.version++;
+    }
     public void remove(final WirelessBridge bridge) {
         if (!this.bridges.remove(bridge)) return;
         this.version++;
@@ -49,7 +63,9 @@ public final class WirelessFabric {
         final Domain route = fabric.routes.get(new Network(manager, network));
         return route == null ? local : route.channels[type.ordinal()];
     }
-    public static boolean valid(final TransferEngine.Destinations destinations) { return !(destinations instanceof Channel channel) || channel.domain.valid(); }
+    public static boolean valid(final TransferEngine.Destinations destinations) {
+        return !(destinations instanceof Channel channel) || channel.domain.valid();
+    }
     public static void tick(final MinecraftServer server) {
         final WirelessFabric fabric = SERVERS.get(server);
         if (fabric == null) return;
@@ -58,14 +74,21 @@ public final class WirelessFabric {
         final Iterator<Domain> wakes = fabric.policyWakes.iterator();
         while (wakes.hasNext() && wakeQuota-- > 0 && System.nanoTime() < deadline) {
             final Domain domain = wakes.next();
-            if (!domain.valid() || domain.wakeCursor == domain.networks.size()) { domain.wakeCursor = 0; wakes.remove(); continue; }
+            if (!domain.valid() || domain.wakeCursor == domain.networks.size()) {
+              domain.wakeCursor = 0;
+              wakes.remove();
+              continue;
+          }
             final Network network = domain.networks.get(domain.wakeCursor++); network.manager.wirelessWake(network.network);
         }
         if (fabric.published == fabric.version) return;
         if (fabric.build == null || fabric.build.stamp != fabric.version) fabric.build = fabric.new Build();
         int quota = 4096;
         while (quota-- > 0 && System.nanoTime() < deadline) {
-            if (fabric.build.blocked) { fabric.build = null; return; }
+            if (fabric.build.blocked) {
+              fabric.build = null;
+              return;
+          }
             if (!fabric.build.step()) continue;
             fabric.routes = fabric.build.result;
             fabric.published = fabric.version;
@@ -86,11 +109,19 @@ public final class WirelessFabric {
         final Domain domain = fabric.routes.get(seed);
         return domain == null ? List.of() : domain.bridgeView;
     }
-    public static long visualVersion(final MinecraftServer server) { final WirelessFabric fabric = SERVERS.get(server); return fabric == null ? 0 : fabric.version; }
+    public static long visualVersion(final MinecraftServer server) {
+        final WirelessFabric fabric = SERVERS.get(server);
+        return fabric == null ? 0 : fabric.version;
+    }
     public static void policyChanged(final MinecraftServer server, final PipeNetworkAccess manager, final PipeGraph.Network network) {
         final WirelessFabric fabric = SERVERS.get(server); if (fabric == null) return;
         final Domain domain = fabric.routes.get(new Network(manager,network));
-        if (domain != null && domain.valid()) { domain.policyVersion++; domain.gates.clear(); domain.wakeCursor = 0; fabric.policyWakes.add(domain); }
+        if (domain != null && domain.valid()) {
+          domain.policyVersion++;
+          domain.gates.clear();
+          domain.wakeCursor = 0;
+          fabric.policyWakes.add(domain);
+      }
     }
     private final class Domain {
         private final long stamp;
@@ -106,7 +137,9 @@ public final class WirelessFabric {
             this.stamp = stamp;
             for (int i = 0; i < 8; i++) this.channels[i] = new Channel(this);
         }
-        private boolean valid() { return this.stamp == version; }
+        private boolean valid() {
+            return this.stamp == version;
+        }
         private int gate(final Network network, final boolean extracting, final me.lilyorb.pipeme.core.transport.ResourceKind type) {
             final int[] values = this.gates.computeIfAbsent(network, ignored -> {
                 final int[] masks = new int[16]; Arrays.fill(masks,-1); return masks;
@@ -119,20 +152,33 @@ public final class WirelessFabric {
     private final class Channel implements TransferEngine.Destinations {
         private final Domain domain;
         private final List<Receiver> receivers = new ArrayList<>();
-        private Channel(final Domain domain) { this.domain = domain; }
-        @Override public long version() { return this.domain.policyVersion; }
-        @Override public int size() { return this.domain.valid() ? this.receivers.size() : 0; }
-        @Override public ResourcePort get(final int index) {
+        private Channel(final Domain domain) {
+            this.domain = domain;
+        }
+        @Override
+        public long version() {
+            return this.domain.policyVersion;
+        }
+        @Override
+        public int size() {
+            return this.domain.valid() ? this.receivers.size() : 0;
+        }
+        @Override
+        public ResourcePort get(final int index) {
             if (!this.domain.valid()) return null;
             final Receiver receiver = this.receivers.get(index);
             final Access access = receiver.ports.get(Math.floorMod(receiver.cursor++,receiver.ports.size()));
             return access.network.manager.wirelessPort(access.destination);
         }
-        @Override public ResourcePort get(final int index, final ResourcePort source, final me.lilyorb.pipeme.core.transport.Payload payload, final int channels) {
+        @Override
+        public ResourcePort get(final int index, final ResourcePort source, final me.lilyorb.pipeme.core.transport.Payload payload, final int channels) {
             if (!this.domain.valid()) return null;
             final Receiver receiver = this.receivers.get(index);
             Network origin = null;
-            for (final Network network : this.domain.networks) if (network.network == source.networkIdentity()) { origin = network; break; }
+            for (final Network network : this.domain.networks) if (network.network == source.networkIdentity()) {
+              origin = network;
+              break;
+          }
             for (int attempt = 0; attempt < receiver.ports.size(); attempt++) {
                 final Access access = receiver.ports.get(Math.floorMod(receiver.cursor++,receiver.ports.size()));
                 int allowed = channels;
@@ -147,17 +193,21 @@ public final class WirelessFabric {
             return null;
         }
     }
-    private record Access(Network network, PipeGraph.Destination destination) { }
+    private record Access(Network network, PipeGraph.Destination destination) {
+    }
     private static final class Receiver {
         private final List<Access> ports = new ArrayList<>();
         private int cursor;
     }
-    private record RouteKey(Object channel, int tier) { }
+    private record RouteKey(Object channel, int tier) {
+    }
     private static final class Node {
         private final Network network;
         private final Set<RouteKey> channels = new LinkedHashSet<>();
         private final List<WirelessBridge> bridges = new ArrayList<>();
-        private Node(final Network network) { this.network = network; }
+        private Node(final Network network) {
+            this.network = network;
+        }
     }
 
     private final class Build {
@@ -187,9 +237,15 @@ public final class WirelessFabric {
                     if (bridge.isRemoved() || !(bridge.getLevel() instanceof final ServerLevel level)
                             || !level.hasChunkAt(bridge.getBlockPos()) || !bridge.routeActive()) return false;
                     final PipeNetworkAccess manager = PipeRuntime.access(level);
-                    if (!manager.wirelessReady()) { this.blocked = true; return false; }
+                    if (!manager.wirelessReady()) {
+                      this.blocked = true;
+                      return false;
+                  }
                     final PipeGraph.Network physical = manager.wirelessNetwork(bridge.getBlockPos());
-                    if (physical == null) { this.blocked = true; return false; }
+                    if (physical == null) {
+                      this.blocked = true;
+                      return false;
+                  }
                     final Network network = new Network(manager, physical);
                     final Node node = this.nodes.computeIfAbsent(network, Node::new);
                     final RouteKey key = new RouteKey(bridge.channel(),physical.tier);
@@ -212,7 +268,10 @@ public final class WirelessFabric {
             if (this.current != null) {
                 if (this.peers != null && this.peers.hasNext()) {
                     final Node peer = this.peers.next();
-                    if (this.visited.add(peer)) { this.queue.add(peer); this.component.add(peer); }
+                    if (this.visited.add(peer)) {
+                      this.queue.add(peer);
+                      this.component.add(peer);
+                  }
                     return false;
                 }
                 if (this.nodeChannels.hasNext()) {
@@ -224,9 +283,16 @@ public final class WirelessFabric {
                 if (receivers != null && this.destination < receivers.size()) {
                     final PipeGraph.Destination group = receivers.get(this.destination++);
                     Receiver[] channels = this.identities.get(group.identity);
-                    if (channels == null) { channels = new Receiver[8]; this.identities.put(group.identity,channels); }
+                    if (channels == null) {
+                      channels = new Receiver[8];
+                      this.identities.put(group.identity,channels);
+                  }
                     Receiver receiver = channels[group.channel];
-                    if (receiver == null) { receiver = new Receiver(); channels[group.channel] = receiver; this.domain.channels[group.channel].receivers.add(receiver); }
+                    if (receiver == null) {
+                      receiver = new Receiver();
+                      channels[group.channel] = receiver;
+                      this.domain.channels[group.channel].receivers.add(receiver);
+                  }
                     receiver.ports.add(new Access(this.current.network, group));
                     return false;
                 }

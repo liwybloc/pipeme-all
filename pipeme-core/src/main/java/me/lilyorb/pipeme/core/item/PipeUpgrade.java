@@ -18,9 +18,15 @@ public final class PipeUpgrade extends Item {
         available = visible;
     }
     private final PipeRate tier;
-    public PipeUpgrade(final PipeRate tier) { super(new Properties()); this.tier = tier; }
-    public PipeRate tier() { return this.tier; }
-    @Override public void appendHoverText(final net.minecraft.world.item.ItemStack stack, final net.minecraft.world.level.Level level,
+    public PipeUpgrade(final PipeRate tier) {
+        super(new Properties());
+        this.tier = tier;
+    }
+    public PipeRate tier() {
+        return this.tier;
+    }
+    @Override
+    public void appendHoverText(final net.minecraft.world.item.ItemStack stack, final net.minecraft.world.level.Level level,
             final java.util.List<Component> tooltip, final net.minecraft.world.item.TooltipFlag flags) {
         appendRates(this.tier,tooltip);
     }
@@ -45,7 +51,8 @@ public final class PipeUpgrade extends Item {
         return me.lilyorb.pipeme.core.block.PipeBlock.face(context.getLevel().getBlockState(context.getClickedPos()),
                 context.getClickedPos(),context.getClickLocation());
     }
-    @Override public @NotNull InteractionResult useOn(final UseOnContext context) {
+    @Override
+    public @NotNull InteractionResult useOn(final UseOnContext context) {
         return InteractionResult.PASS;
     }
 }

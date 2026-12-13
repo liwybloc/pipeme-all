@@ -37,14 +37,26 @@ public final class EndpointRegistry<P extends EndpointRegistry.Port> {
     }
 
     private final int portsPerPipe;
-    public EndpointRegistry() { this(6); }
-    public EndpointRegistry(final int portsPerPipe) { this.portsPerPipe = portsPerPipe; }
+    public EndpointRegistry() {
+        this(6);
+    }
+    public EndpointRegistry(final int portsPerPipe) {
+        this.portsPerPipe = portsPerPipe;
+    }
     public long migrations;
     private final Int2ObjectOpenHashMap<P> ports = new Int2ObjectOpenHashMap<>();
-    public P get(final int key) { return this.ports.get(key); }
-    public Collection<P> values() { return this.ports.values(); }
-    public boolean isEmpty() { return this.ports.isEmpty(); }
-    public void clear() { this.ports.clear(); }
+    public P get(final int key) {
+        return this.ports.get(key);
+    }
+    public Collection<P> values() {
+        return this.ports.values();
+    }
+    public boolean isEmpty() {
+        return this.ports.isEmpty();
+    }
+    public void clear() {
+        this.ports.clear();
+    }
 
     public void add(final P port, final PipeGraph.Network network) {
         if (this.ports.putIfAbsent(port.key, port) != null) throw new IllegalStateException("Duplicate physical port");
@@ -70,10 +82,16 @@ public final class EndpointRegistry<P extends EndpointRegistry.Port> {
     }
     private void attach(final Port port, final PipeGraph.Network network) {
         port.network = network;
-        if (port.provider) { port.providerMembership = network.providers.size(); network.providers.add(port.key); }
+        if (port.provider) {
+          port.providerMembership = network.providers.size();
+          network.providers.add(port.key);
+      }
         if (port.destination) {
             port.destinationMembership = network.destinations.size(); network.destinations.add(port.key);
-            if (network.identities == null) { network.identities = new IdentityHashMap<>(); network.receivers = new ObjectArrayList<>(); }
+            if (network.identities == null) {
+              network.identities = new IdentityHashMap<>();
+              network.receivers = new ObjectArrayList<>();
+          }
             if (network.channelIdentities[port.channel] == null) {
                 network.channelIdentities[port.channel] = port.channel == 0 ? network.identities : new IdentityHashMap<>();
                 network.channelReceivers[port.channel] = new ObjectArrayList<>();

@@ -7,7 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class CoreIconGeometry {
-    private CoreIconGeometry() { }
+    private CoreIconGeometry() {
+    }
     public static List<BakedQuad> bake(final int resources, final int faces, final boolean wireless, final TextureAtlasSprite[] sprites) {
         final int count = Integer.bitCount(resources & 255);
         if (count == 0) return List.of();

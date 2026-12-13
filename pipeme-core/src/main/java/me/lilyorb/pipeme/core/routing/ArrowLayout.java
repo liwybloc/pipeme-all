@@ -4,7 +4,8 @@ public final class ArrowLayout {
     public interface Surface {
         void rectangle(int arrow, int color, double from, double to, double acrossFrom, double acrossTo, boolean arrowhead);
     }
-    private ArrowLayout() { }
+    private ArrowLayout() {
+    }
     private static int compare(final int first, final int second) {
         int order = Integer.compare(VisualArrow.direction(first),VisualArrow.direction(second));
         if (order == 0) order = Integer.compare(VisualArrow.channels(first),VisualArrow.channels(second));
@@ -44,11 +45,17 @@ public final class ArrowLayout {
         final int size = mergeInPlace(sorted,sorted.length);
         for (int i = 1; i < size; i++) {
             final int value = sorted[i]; int cursor = i;
-            while (cursor > 0 && compare(value,sorted[cursor - 1]) < 0) { sorted[cursor] = sorted[cursor - 1]; cursor--; }
+            while (cursor > 0 && compare(value,sorted[cursor - 1]) < 0) {
+              sorted[cursor] = sorted[cursor - 1];
+              cursor--;
+          }
             sorted[cursor] = value;
         }
         final int[] counts = new int[12], cursors = new int[12];
-        for (int i = 0; i < size; i++) { final int arrow = sorted[i]; counts[VisualArrow.arm(arrow) + (VisualArrow.head(arrow) ? 6 : 0)]++; }
+        for (int i = 0; i < size; i++) {
+          final int arrow = sorted[i];
+          counts[VisualArrow.arm(arrow) + (VisualArrow.head(arrow) ? 6 : 0)]++;
+      }
         for (int i = 0; i < size; i++) {
             final int arrow = sorted[i];
             final int key = VisualArrow.arm(arrow) + (VisualArrow.head(arrow) ? 6 : 0), count = counts[key], index = cursors[key]++;

@@ -6,11 +6,21 @@ public final class IntMembers {
     private int[][] pages;
     private int size;
 
-    public int size() { return this.size; }
-    public boolean isEmpty() { return this.size == 0; }
-    public void clear() { this.size = 0; }
-    public int getInt(final int index) { return this.pages[index >>> 10][index & 1023]; }
-    public void set(final int index, final int value) { this.pages[index >>> 10][index & 1023] = value; }
+    public int size() {
+        return this.size;
+    }
+    public boolean isEmpty() {
+        return this.size == 0;
+    }
+    public void clear() {
+        this.size = 0;
+    }
+    public int getInt(final int index) {
+        return this.pages[index >>> 10][index & 1023];
+    }
+    public void set(final int index, final int value) {
+        this.pages[index >>> 10][index & 1023] = value;
+    }
 
     public void ensureCapacity(final int capacity) {
         final int count = (capacity + 1023) >>> 10;

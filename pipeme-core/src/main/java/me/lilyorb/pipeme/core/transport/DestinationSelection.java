@@ -32,7 +32,9 @@ public final class DestinationSelection {
         this.afterIndex = -1;
     }
 
-    public void defer(final ResourcePort destination) { this.deferred = destination; }
+    public void defer(final ResourcePort destination) {
+        this.deferred = destination;
+    }
 
     public ResourcePort next(final TransferEngine.Destinations destinations, final ResourcePort source, final BooleanSupplier connected) {
         return this.next(destinations,source,null,65535,connected);
@@ -43,7 +45,11 @@ public final class DestinationSelection {
             this.deferred = null;
             return destination;
         }
-        if (!this.scanning) { this.scan = 0; this.best = null; this.scanning = true; }
+        if (!this.scanning) {
+          this.scan = 0;
+          this.best = null;
+          this.scanning = true;
+      }
         while (this.scan < this.size) {
             if (!connected.getAsBoolean()) return null;
             final int index = this.scan++;
@@ -59,7 +65,10 @@ public final class DestinationSelection {
             }
         }
         this.scanning = false;
-        if (this.best != null) { this.afterIndex = this.bestIndex; this.afterDistance = this.bestDistance; }
+        if (this.best != null) {
+          this.afterIndex = this.bestIndex;
+          this.afterDistance = this.bestDistance;
+      }
         else this.afterIndex = -1;
         final ResourcePort result = this.best;
         this.best = null;

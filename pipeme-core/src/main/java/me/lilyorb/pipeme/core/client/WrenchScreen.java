@@ -16,9 +16,16 @@ public final class WrenchScreen extends AbstractContainerScreen<WrenchMenu> {
     private static final ResourceLocation TEXTURE = new ResourceLocation("pipeme","textures/gui/wrench.png");
     private final java.util.List<WrenchSettings.Option> options = WrenchSettings.options();
     private final Button[] buttons = new Button[options.size()];
-    public WrenchScreen(final WrenchMenu menu, final Inventory inventory, final Component title) { super(menu,inventory,title); this.imageWidth = 176; this.imageHeight = this.options.size() > 7 ? 232 : 184; }
-    public static void register(final MenuType<WrenchMenu> type) { MenuScreens.register(type,WrenchScreen::new); }
-    @Override protected void init() {
+    public WrenchScreen(final WrenchMenu menu, final Inventory inventory, final Component title) {
+        super(menu,inventory,title);
+        this.imageWidth = 176;
+        this.imageHeight = this.options.size() > 7 ? 232 : 184;
+    }
+    public static void register(final MenuType<WrenchMenu> type) {
+        MenuScreens.register(type,WrenchScreen::new);
+    }
+    @Override
+    protected void init() {
         super.init();
         for (final var option : this.options) {
             if (!this.menu.available(option)) continue;
@@ -40,12 +47,23 @@ public final class WrenchScreen extends AbstractContainerScreen<WrenchMenu> {
             button.setMessage(Component.translatable("gui.pipeme.wrench.toggle",Component.translatable("gui.pipeme.wrench." + option.key()),Component.translatable(enabled ? "options.on" : "options.off")));
         }
     }
-    @Override protected void containerTick() { super.containerTick(); this.refresh(); }
-    @Override protected void renderBg(final GuiGraphics graphics, final float partial, final int mouseX, final int mouseY) { if (this.options.size() <= 7) graphics.blit(TEXTURE,this.leftPos,this.topPos,0,0,this.imageWidth,this.imageHeight); else { graphics.fill(this.leftPos,this.topPos,this.leftPos+this.imageWidth,this.topPos+this.imageHeight,0xffc6c6c6); graphics.renderOutline(this.leftPos,this.topPos,this.imageWidth,this.imageHeight,0xff555555); } }
-    @Override protected void renderLabels(final GuiGraphics graphics, final int mouseX, final int mouseY) {
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        this.refresh();
+    }
+    @Override
+    protected void renderBg(final GuiGraphics graphics, final float partial, final int mouseX, final int mouseY) { if (this.options.size() <= 7) graphics.blit(TEXTURE,this.leftPos,this.topPos,0,0,this.imageWidth,this.imageHeight); else { graphics.fill(this.leftPos,this.topPos,this.leftPos+this.imageWidth,this.topPos+this.imageHeight,0xffc6c6c6); graphics.renderOutline(this.leftPos,this.topPos,this.imageWidth,this.imageHeight,0xff555555); } }
+    @Override
+    protected void renderLabels(final GuiGraphics graphics, final int mouseX, final int mouseY) {
         graphics.drawString(this.font,this.title,8,6,0x404040,false);
         graphics.drawString(this.font,Component.translatable("gui.pipeme.wrench.configure"),8,24,0x404040,false);
         graphics.drawString(this.font,Component.translatable("gui.pipeme.wrench.connect"),8,this.options.size() > 7 ? 138 : 90,0x404040,false);
     }
-    @Override public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float partial) { this.renderBackground(graphics); super.render(graphics,mouseX,mouseY,partial); this.renderTooltip(graphics,mouseX,mouseY); }
+    @Override
+    public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float partial) {
+        this.renderBackground(graphics);
+        super.render(graphics,mouseX,mouseY,partial);
+        this.renderTooltip(graphics,mouseX,mouseY);
+    }
 }

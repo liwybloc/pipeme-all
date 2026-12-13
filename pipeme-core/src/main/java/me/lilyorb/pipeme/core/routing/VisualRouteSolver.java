@@ -44,21 +44,51 @@ public final class VisualRouteSolver {
     public long steps;
     public long nodes;
 
-    public VisualRouteSolver(final VisualGraph graph, final Output output) { this(graph,output,0); }
-    public VisualRouteSolver(final VisualGraph graph, final Output output, final int bank) { this.graph = graph; this.output = output; this.bank = bank; this.providers = bank == 0 ? graph.providers : graph.providersHigh; this.destinations = bank == 0 ? graph.destinations : graph.destinationsHigh; Arrays.fill(this.slots,-1); this.equivalent[0] = -1L; }
-    public boolean done() { return this.phase == 9; }
+    public VisualRouteSolver(final VisualGraph graph, final Output output) {
+        this(graph,output,0);
+    }
+    public VisualRouteSolver(final VisualGraph graph, final Output output, final int bank) {
+        this.graph = graph;
+        this.output = output;
+        this.bank = bank;
+        this.providers = bank == 0 ? graph.providers : graph.providersHigh;
+        this.destinations = bank == 0 ? graph.destinations : graph.destinationsHigh;
+        Arrays.fill(this.slots,-1);
+        this.equivalent[0] = -1L;
+    }
+    public boolean done() {
+        return this.phase == 9;
+    }
     public int advance(final int quota, final long deadline) {
         int work = 0;
-        while (!this.done() && work < quota && System.nanoTime() < deadline) { this.step(); work++; this.steps++; }
+        while (!this.done() && work < quota && System.nanoTime() < deadline) {
+          this.step();
+          work++;
+          this.steps++;
+      }
         return work;
     }
-    public void finish() { while (!this.done()) this.advance(100000,Long.MAX_VALUE); }
-    private static int owner(final int a, final int b) { return a == 0 ? b : b == 0 || a == b ? a : -1; }
-    private static boolean compatible(final int a, final int b) { return a != 0 && b != 0 && (a == -1 || b == -1 || a != b); }
-    private static int min(final int a, final int b) { return a == 0 ? b : b == 0 ? a : Math.min(a,b); }
-    private int merge(final int a, final int b) { return this.distances ? min(a,b) : owner(a,b); }
-    private int stepDistance(final int distance, final int length) { return this.distances && distance != 0 ? distance + length : distance; }
-    private int cell(final int vertex, final int slot) { return Math.addExact(Math.multiplyExact(this.rowIndex.get(vertex) - 1,this.count),slot); }
+    public void finish() {
+        while (!this.done()) this.advance(100000,Long.MAX_VALUE);
+    }
+    private static int owner(final int a, final int b) {
+        return a == 0 ? b : b == 0 || a == b ? a : -1;
+    }
+    private static boolean compatible(final int a, final int b) {
+        return a != 0 && b != 0 && (a == -1 || b == -1 || a != b);
+    }
+    private static int min(final int a, final int b) {
+        return a == 0 ? b : b == 0 ? a : Math.min(a,b);
+    }
+    private int merge(final int a, final int b) {
+        return this.distances ? min(a,b) : owner(a,b);
+    }
+    private int stepDistance(final int distance, final int length) {
+        return this.distances && distance != 0 ? distance + length : distance;
+    }
+    private int cell(final int vertex, final int slot) {
+        return Math.addExact(Math.multiplyExact(this.rowIndex.get(vertex) - 1,this.count),slot);
+    }
 
     private void step() {
         if (this.phase == 0) {
@@ -69,19 +99,31 @@ public final class VisualRouteSolver {
                 return;
             }
             this.phase = 1; this.cursor = 0;
-            if (this.root >= 0) { this.parent.set(this.root,-1); this.order.add(this.root); }
+            if (this.root >= 0) {
+              this.parent.set(this.root,-1);
+              this.order.add(this.root);
+          }
             return;
         }
         if (this.phase == 1) {
             if (this.node < 0) {
                 if (this.cursor == this.order.size()) {
-                    if (this.rootScan < this.graph.size() && this.parent.get(this.rootScan) != 0) { this.rootScan++; return; }
-                    if (this.rootScan < this.graph.size()) { this.parent.set(this.rootScan,-1); this.order.add(this.rootScan++); }
+                    if (this.rootScan < this.graph.size() && this.parent.get(this.rootScan) != 0) {
+                      this.rootScan++;
+                      return;
+                  }
+                    if (this.rootScan < this.graph.size()) {
+                      this.parent.set(this.rootScan,-1);
+                      this.order.add(this.rootScan++);
+                  }
                     else { this.phase = 2; this.cursor = 0; return; }
                 }
                 this.node = this.order.getInt(this.cursor++); this.edge = this.graph.edges.get(this.node); this.nodes++;
             }
-            if (this.edge == 0) { this.node = -1; return; }
+            if (this.edge == 0) {
+              this.node = -1;
+              return;
+          }
             final int index = this.edge - 1, target = this.graph.target.get(index); this.edge = this.graph.next.get(index);
             final boolean discovered = this.parent.get(target) != 0;
             if (discovered) {
@@ -102,9 +144,17 @@ public final class VisualRouteSolver {
                 final int t = this.cursor++, id = this.graph.terminalOwner.get(t);
                 this.refine(this.providers.get(t)); this.refine(this.destinations.get(t));
                 long mask = this.providers.get(t);
-                while (mask != 0) { final int bit = Long.numberOfTrailingZeros(mask); mask &= mask - 1; this.globalP[bit] = owner(this.globalP[bit],id); }
+                while (mask != 0) {
+                  final int bit = Long.numberOfTrailingZeros(mask);
+                  mask &= mask - 1;
+                  this.globalP[bit] = owner(this.globalP[bit],id);
+              }
                 mask = this.destinations.get(t);
-                while (mask != 0) { final int bit = Long.numberOfTrailingZeros(mask); mask &= mask - 1; this.globalD[bit] = owner(this.globalD[bit],id); }
+                while (mask != 0) {
+                  final int bit = Long.numberOfTrailingZeros(mask);
+                  mask &= mask - 1;
+                  this.globalD[bit] = owner(this.globalD[bit],id);
+              }
                 return;
             }
             for (int group = 0; group < this.equivalences; group++) {
@@ -116,7 +166,12 @@ public final class VisualRouteSolver {
             this.phase = this.count == 0 ? 8 : 13; this.cursor = this.count == 0 ? 0 : this.order.size() - 1; this.node = -1; return;
         }
         if (this.phase == 3) {
-            if (this.cursor >= this.compactOrder.size()) { this.phase = 4; this.cursor = this.compactOrder.size() - 1; this.node = -1; return; }
+            if (this.cursor >= this.compactOrder.size()) {
+              this.phase = 4;
+              this.cursor = this.compactOrder.size() - 1;
+              this.node = -1;
+              return;
+          }
             final int vertex = this.compactOrder.getInt(this.cursor++);
             for (int t = this.graph.terminals.get(vertex); t != 0; t = this.graph.terminalNext.get(t - 1)) {
                 final int id = this.distances ? 1 : this.graph.terminalOwner.get(t - 1);
@@ -127,10 +182,17 @@ public final class VisualRouteSolver {
         }
         if (this.phase == 4) {
             if (this.node < 0) {
-                if (this.cursor < 0) { this.phase = 5; this.cursor = 0; return; }
+                if (this.cursor < 0) {
+                  this.phase = 5;
+                  this.cursor = 0;
+                  return;
+              }
                 this.node = this.compactOrder.getInt(this.cursor--); this.childCursor = this.compactChild.get(this.node);
             }
-            if (this.childCursor == 0) { this.node = -1; return; }
+            if (this.childCursor == 0) {
+              this.node = -1;
+              return;
+          }
             final int child = this.childCursor - 1; this.childCursor = this.compactSibling.get(child);
             for (int slot = 0; slot < this.count; slot++) {
                 final int current = this.cell(this.node,slot), other = this.cell(child,slot);
@@ -141,9 +203,17 @@ public final class VisualRouteSolver {
         }
         if (this.phase == 5) {
             if (this.node < 0) {
-                if (this.cursor == this.compactOrder.size()) { this.phase = this.distances ? 10 : 11; this.cursor = 0; return; }
+                if (this.cursor == this.compactOrder.size()) {
+                  this.phase = this.distances ? 10 : 11;
+                  this.cursor = 0;
+                  return;
+              }
                 this.node = this.compactOrder.getInt(this.cursor++); this.childCursor = this.compactChild.get(this.node); this.part = 0;
-                for (int slot = 0; slot < this.count; slot++) { this.prefixP[slot] = this.outP.get(this.cell(this.node,slot)); this.prefixD[slot] = this.outD.get(this.cell(this.node,slot)); this.suffixP[slot] = this.suffixD[slot] = 0; }
+                for (int slot = 0; slot < this.count; slot++) {
+                  this.prefixP[slot] = this.outP.get(this.cell(this.node,slot));
+                  this.prefixD[slot] = this.outD.get(this.cell(this.node,slot));
+                  this.suffixP[slot] = this.suffixD[slot] = 0;
+              }
                 for (int t = this.graph.terminals.get(this.node); t != 0; t = this.graph.terminalNext.get(t - 1)) {
                     for (int slot = 0; slot < this.count; slot++) {
                         final long bit = 1L << this.active[slot]; final int id = this.distances ? 1 : this.graph.terminalOwner.get(t - 1);
@@ -153,7 +223,10 @@ public final class VisualRouteSolver {
                 }
             }
             if (this.childCursor == 0) {
-                if (this.part == 0) { this.part = 1; this.childCursor = this.compactLast.get(this.node); }
+                if (this.part == 0) {
+                  this.part = 1;
+                  this.childCursor = this.compactLast.get(this.node);
+              }
                 else this.node = -1;
                 return;
             }
@@ -176,7 +249,13 @@ public final class VisualRouteSolver {
         }
         if (this.phase == 6) {
             if (this.node < 0) {
-                if (this.cursor >= this.graph.size()) { this.phase = 7; this.cursor = 0; this.part = 0; this.clearPage = 0; return; }
+                if (this.cursor >= this.graph.size()) {
+                  this.phase = 7;
+                  this.cursor = 0;
+                  this.part = 0;
+                  this.clearPage = 0;
+                  return;
+              }
                 final int vertex = this.cursor++;
                 if (this.graph.physical.get(vertex) == 0 || this.anchor.get(vertex) == 0) return;
                 if (this.rowIndex.get(vertex) == 0) {
@@ -185,18 +264,40 @@ public final class VisualRouteSolver {
                     if (c == 0) return;
                     final int inwardArm = this.oppositeArm(vertex), outwardArm = this.parentArm.get(c - 1);
                     final long forward = this.cutForward.get(below), backward = this.cutBackward.get(below);
-                    if (forward != 0) { if (outwardArm < 6) this.group(vertex,outwardArm,true,inwardArm,forward); if (inwardArm < 6) this.group(vertex,inwardArm,false,outwardArm,forward); }
-                    if (backward != 0) { if (inwardArm < 6) this.group(vertex,inwardArm,true,outwardArm,backward); if (outwardArm < 6) this.group(vertex,outwardArm,false,inwardArm,backward); }
+                    if (forward != 0) {
+                      if (outwardArm < 6) this.group(vertex,outwardArm,true,inwardArm,forward);
+                      if (inwardArm < 6) this.group(vertex,inwardArm,false,outwardArm,forward);
+                  }
+                    if (backward != 0) {
+                      if (inwardArm < 6) this.group(vertex,inwardArm,true,outwardArm,backward);
+                      if (outwardArm < 6) this.group(vertex,outwardArm,false,inwardArm,backward);
+                  }
                     return;
                 }
                 this.node = vertex; this.branchCount = this.branchA = this.branchB = 0;
-                if (this.parent.get(vertex) > 0) { this.branches[this.branchCount] = -vertex - 1; this.branchArms[this.branchCount++] = this.oppositeArm(vertex); }
-                for (int c = this.child.get(vertex); c != 0; c = this.sibling.get(c - 1)) { if (this.anchor.get(c - 1) == 0) continue; this.branches[this.branchCount] = c; this.branchArms[this.branchCount++] = this.parentArm.get(c - 1); }
-                for (int t = this.graph.terminals.get(vertex); t != 0; t = this.graph.terminalNext.get(t - 1)) { this.branches[this.branchCount] = Integer.MIN_VALUE + t; this.branchArms[this.branchCount++] = 8 + this.graph.terminalFace.get(t - 1); }
+                if (this.parent.get(vertex) > 0) {
+                  this.branches[this.branchCount] = -vertex - 1;
+                  this.branchArms[this.branchCount++] = this.oppositeArm(vertex);
+              }
+                for (int c = this.child.get(vertex); c != 0; c = this.sibling.get(c - 1)) {
+                  if (this.anchor.get(c - 1) == 0) continue;
+                  this.branches[this.branchCount] = c;
+                  this.branchArms[this.branchCount++] = this.parentArm.get(c - 1);
+              }
+                for (int t = this.graph.terminals.get(vertex); t != 0; t = this.graph.terminalNext.get(t - 1)) {
+                  this.branches[this.branchCount] = Integer.MIN_VALUE + t;
+                  this.branchArms[this.branchCount++] = 8 + this.graph.terminalFace.get(t - 1);
+              }
             }
-            if (this.branchA == this.branchCount) { this.node = -1; return; }
+            if (this.branchA == this.branchCount) {
+              this.node = -1;
+              return;
+          }
             final int a = this.branchA, b = this.branchB++, arm = this.branchArms[a];
-            if (this.branchB == this.branchCount) { this.branchA++; this.branchB = 0; }
+            if (this.branchB == this.branchCount) {
+              this.branchA++;
+              this.branchB = 0;
+          }
             if (a == b || arm < 0 || arm >= 6 || this.branches[a] <= Integer.MIN_VALUE / 2) return;
             long outward = 0, inward = 0;
             for (int slot = 0; slot < this.count; slot++) {
@@ -210,13 +311,22 @@ public final class VisualRouteSolver {
         }
         if (this.phase == 7) {
             final PrimitivePages.Ints[] pages = this.workspace;
-            if (this.part >= 4) { this.distances = true; this.phase = 3; this.cursor = 0; this.node = -1; return; }
+            if (this.part >= 4) {
+              this.distances = true;
+              this.phase = 3;
+              this.cursor = 0;
+              this.node = -1;
+              return;
+          }
             if (this.clearPage < pages[this.part].pageCount()) pages[this.part].clearPage(this.clearPage++);
             else { this.part++; this.clearPage = 0; }
             return;
         }
         if (this.phase == 8) {
-            if (this.cursor == this.graph.size()) { this.phase = 9; return; }
+            if (this.cursor == this.graph.size()) {
+              this.phase = 9;
+              return;
+          }
             final int vertex = this.cursor++; if (this.graph.physical.get(vertex) == 0) return;
             this.arrows.clear();
             for (int face = 0; this.bank == 0 && face < 6; face++) {
@@ -241,28 +351,45 @@ public final class VisualRouteSolver {
         }
         if (this.phase == 13) {
             if (this.node < 0) {
-                if (this.cursor < 0) { this.phase = 14; this.cursor = 0; return; }
+                if (this.cursor < 0) {
+                  this.phase = 14;
+                  this.cursor = 0;
+                  return;
+              }
                 this.node = this.order.getInt(this.cursor--); this.childCursor = this.child.get(this.node);
                 this.liveCount = this.activeChildren = this.onlyChild = 0;
             }
             if (this.childCursor != 0) {
                 final int child = this.childCursor; this.childCursor = this.sibling.get(child - 1);
                 final int count = this.live.get(child - 1); this.liveCount += count;
-                if (count > 0) { this.activeChildren++; this.onlyChild = child; }
+                if (count > 0) {
+                  this.activeChildren++;
+                  this.onlyChild = child;
+              }
                 return;
             }
             final int vertex = this.node; this.node = -1;
             boolean terminal = false;
-            for (int t = this.graph.terminals.get(vertex); t != 0; t = this.graph.terminalNext.get(t - 1)) if (((this.providers.get(t - 1) | this.destinations.get(t - 1)) & this.activeMask) != 0) { terminal = true; break; }
+            for (int t = this.graph.terminals.get(vertex); t != 0; t = this.graph.terminalNext.get(t - 1)) if (((this.providers.get(t - 1) | this.destinations.get(t - 1)) & this.activeMask) != 0) {
+              terminal = true;
+              break;
+          }
             if (terminal) this.liveCount++;
             this.live.set(vertex,this.liveCount);
             if (this.liveCount == 0) return;
-            if (terminal || this.activeChildren != 1 || this.parent.get(vertex) < 0) { this.rowIndex.set(vertex,++this.rows); this.anchor.set(vertex,vertex + 1); }
+            if (terminal || this.activeChildren != 1 || this.parent.get(vertex) < 0) {
+              this.rowIndex.set(vertex,++this.rows);
+              this.anchor.set(vertex,vertex + 1);
+          }
             else this.anchor.set(vertex,this.anchor.get(this.onlyChild - 1));
             return;
         }
         if (this.phase == 14) {
-            if (this.cursor == this.order.size()) { this.phase = 3; this.cursor = 0; return; }
+            if (this.cursor == this.order.size()) {
+              this.phase = 3;
+              this.cursor = 0;
+              return;
+          }
             final int vertex = this.order.getInt(this.cursor++), parent = this.parent.get(vertex) - 1;
             final int above = parent < 0 ? 0 : this.ancestor.get(parent);
             this.ancestor.set(vertex,this.rowIndex.get(vertex) != 0 ? vertex + 1 : above);
@@ -277,7 +404,11 @@ public final class VisualRouteSolver {
             return;
         }
         if (this.phase == 11) {
-            if (this.cursor == this.compactOrder.size()) { this.phase = 6; this.cursor = 0; return; }
+            if (this.cursor == this.compactOrder.size()) {
+              this.phase = 6;
+              this.cursor = 0;
+              return;
+          }
             final int vertex = this.compactOrder.getInt(this.cursor++); long forward = 0, backward = 0;
             for (int slot = 0; slot < this.count; slot++) {
                 final int index = this.cell(vertex,slot);
@@ -287,7 +418,11 @@ public final class VisualRouteSolver {
             this.cutForward.set(vertex,forward); this.cutBackward.set(vertex,backward); return;
         }
         if (this.phase == 10) {
-            if (this.cursor == this.compactOrder.size()) { this.phase = 8; this.cursor = 0; return; }
+            if (this.cursor == this.compactOrder.size()) {
+              this.phase = 8;
+              this.cursor = 0;
+              return;
+          }
             final int vertex = this.compactOrder.getInt(this.cursor++); Arrays.fill(this.patternTable,0);
             for (int slot = 0; slot < this.count; slot++) {
                 final int index = this.cell(vertex,slot);
@@ -298,7 +433,13 @@ public final class VisualRouteSolver {
                     hash = (hash + 1) & 127;
                 }
                 int group = this.patternTable[hash] - 1;
-                if (group < 0) { group = this.patternMask.add(0); this.patternSlot.add(slot); this.patternNext.add(this.patternHead.get(vertex)); this.patternHead.set(vertex,group + 1); this.patternTable[hash] = group + 1; }
+                if (group < 0) {
+                  group = this.patternMask.add(0);
+                  this.patternSlot.add(slot);
+                  this.patternNext.add(this.patternHead.get(vertex));
+                  this.patternHead.set(vertex,group + 1);
+                  this.patternTable[hash] = group + 1;
+              }
                 this.patternMask.set(group,this.patternMask.get(group) | this.slotMasks[slot]);
             }
             return;
@@ -331,11 +472,17 @@ public final class VisualRouteSolver {
     private void seed(final int vertex, long mask, final int id, final PrimitivePages.Ints values) {
         while (mask != 0) {
             final int bit = Long.numberOfTrailingZeros(mask), slot = this.slots[bit];
-            if (slot < 0) { mask &= mask - 1; continue; }
+            if (slot < 0) {
+              mask &= mask - 1;
+              continue;
+          }
             mask &= ~this.slotMasks[slot]; final int index = this.cell(vertex,slot); values.set(index,this.merge(values.get(index),id));
         }
     }
-    private int oppositeArm(final int vertex) { final int arm = this.parentArm.get(vertex); return arm < 6 ? arm ^ 1 : arm; }
+    private int oppositeArm(final int vertex) {
+        final int arm = this.parentArm.get(vertex);
+        return arm < 6 ? arm ^ 1 : arm;
+    }
     private int branch(final int branch, final int slot, final boolean provider) {
         if (branch <= Integer.MIN_VALUE / 2) {
             final int terminal = branch - Integer.MIN_VALUE - 1; final long mask = provider ? this.providers.get(terminal) : this.destinations.get(terminal);
@@ -353,9 +500,14 @@ public final class VisualRouteSolver {
 
         for (int i = 0; i < this.arrows.size(); i++) {
             final int existing = this.arrows.getInt(i);
-            if ((existing & ~VisualArrow.RESOURCE_BITS) == (arrow & ~VisualArrow.RESOURCE_BITS)) { this.arrows.set(i,existing | resources << VisualArrow.RESOURCE_SHIFT); return; }
+            if ((existing & ~VisualArrow.RESOURCE_BITS) == (arrow & ~VisualArrow.RESOURCE_BITS)) {
+              this.arrows.set(i,existing | resources << VisualArrow.RESOURCE_SHIFT);
+              return;
+          }
         }
         this.arrows.add(arrow);
     }
-    public long estimatedBytes() { return this.graph.bytes() + this.parent.bytes() + this.parentArm.bytes() + this.child.bytes() + this.lastChild.bytes() + this.sibling.bytes() + this.previous.bytes() + this.subP.bytes() + this.subD.bytes() + this.outP.bytes() + this.outD.bytes() + this.order.allocatedBytes() + this.groupHead.bytes() + this.groupNext.bytes() + this.groupLayout.bytes() + this.groupMask.bytes() + this.compactOrder.allocatedBytes() + this.depth.bytes() + this.live.bytes() + this.anchor.bytes() + this.ancestor.bytes() + this.rowIndex.bytes() + this.compactChild.bytes() + this.compactLast.bytes() + this.compactSibling.bytes() + this.compactPrevious.bytes() + this.length.bytes() + this.cutForward.bytes() + this.cutBackward.bytes() + this.patternHead.bytes() + this.patternNext.bytes() + this.patternSlot.bytes() + this.patternMask.bytes(); }
+    public long estimatedBytes() {
+        return this.graph.bytes() + this.parent.bytes() + this.parentArm.bytes() + this.child.bytes() + this.lastChild.bytes() + this.sibling.bytes() + this.previous.bytes() + this.subP.bytes() + this.subD.bytes() + this.outP.bytes() + this.outD.bytes() + this.order.allocatedBytes() + this.groupHead.bytes() + this.groupNext.bytes() + this.groupLayout.bytes() + this.groupMask.bytes() + this.compactOrder.allocatedBytes() + this.depth.bytes() + this.live.bytes() + this.anchor.bytes() + this.ancestor.bytes() + this.rowIndex.bytes() + this.compactChild.bytes() + this.compactLast.bytes() + this.compactSibling.bytes() + this.compactPrevious.bytes() + this.length.bytes() + this.cutForward.bytes() + this.cutBackward.bytes() + this.patternHead.bytes() + this.patternNext.bytes() + this.patternSlot.bytes() + this.patternMask.bytes();
+    }
 }

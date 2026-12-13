@@ -14,12 +14,17 @@ public final class PipeRuntime {
     private static Function<ServerLevel, ? extends PipeNetworkAccess> access;
     private static RoutingSettings settings;
 
-    private PipeRuntime() { }
+    private PipeRuntime() {
+    }
     public static void configure(final Function<ServerLevel, ? extends PipeNetworkAccess> access, final RoutingSettings settings) {
         if (PipeRuntime.access != null) throw new IllegalStateException("Pipe runtime already configured");
         PipeRuntime.access = Objects.requireNonNull(access);
         PipeRuntime.settings = Objects.requireNonNull(settings);
     }
-    public static PipeNetworkAccess access(final ServerLevel level) { return Objects.requireNonNull(access,"Pipe runtime is not configured").apply(level); }
-    public static RoutingSettings settings() { return Objects.requireNonNull(settings,"Pipe runtime is not configured"); }
+    public static PipeNetworkAccess access(final ServerLevel level) {
+        return Objects.requireNonNull(access,"Pipe runtime is not configured").apply(level);
+    }
+    public static RoutingSettings settings() {
+        return Objects.requireNonNull(settings,"Pipe runtime is not configured");
+    }
 }

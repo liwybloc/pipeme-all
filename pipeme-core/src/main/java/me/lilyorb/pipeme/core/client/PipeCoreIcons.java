@@ -15,7 +15,8 @@ import java.util.List;
 
 public final class PipeCoreIcons {
     private static final LinkedHashMap<Integer,List<BakedQuad>> CACHE = new LinkedHashMap<>(32,.75f,true);
-    private PipeCoreIcons() { }
+    private PipeCoreIcons() {
+    }
 
     public static void clear() { synchronized (CACHE) { CACHE.clear(); } }
 

@@ -11,11 +11,21 @@ public final class WirelessChannelState {
     private ChannelKey.Scope scope = ChannelKey.Scope.publicScope();
     private String key = "";
     private final Runnable changed;
-    public WirelessChannelState(final Runnable changed) { this.changed = java.util.Objects.requireNonNull(changed); }
-    public boolean routeActive() { return !this.key.isEmpty() && TeamAccess.active(this.scope); }
-    public String key() { return this.key; }
-    public ChannelKey.Scope scope() { return this.scope; }
-    public ChannelKey channel(final ResourceKind type) { return new ChannelKey(type, this.scope, this.key); }
+    public WirelessChannelState(final Runnable changed) {
+        this.changed = java.util.Objects.requireNonNull(changed);
+    }
+    public boolean routeActive() {
+        return !this.key.isEmpty() && TeamAccess.active(this.scope);
+    }
+    public String key() {
+        return this.key;
+    }
+    public ChannelKey.Scope scope() {
+        return this.scope;
+    }
+    public ChannelKey channel(final ResourceKind type) {
+        return new ChannelKey(type, this.scope, this.key);
+    }
     public void claim(final ServerPlayer player) {
         if (this.owner != null) return;
         final ChannelKey.Scope selected = TeamAccess.privateScope(player);
@@ -62,7 +72,9 @@ public final class WirelessChannelState {
     }
     private static ChannelKey.Scope readScope(final CompoundTag tag) {
         try { return new ChannelKey.Scope(ChannelKey.Kind.valueOf(tag.getString("kind")), tag.hasUUID("id") ? tag.getUUID("id") : null); }
-        catch (final IllegalArgumentException invalid) { return null; }
+        catch (final IllegalArgumentException invalid) {
+          return null;
+      }
     }
     public String scopeLabel() {
         return switch (this.scope.kind()) {

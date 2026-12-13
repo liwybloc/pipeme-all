@@ -48,6 +48,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.core.network.PipeNetworkAccess {
     private static final Map<ServerLevel, PipeManager> LEVELS = new IdentityHashMap<>();
     private static volatile PipeManager[] managers = new PipeManager[0];
+    private static volatile boolean stressEnabled;
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     private static final ResourceFilter UNFILTERED = new ResourceFilter();
     private static final Direction[] DIRECTIONS = Direction.values();
@@ -57,7 +58,12 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         if (platform != null) throw new IllegalStateException("Pipe platform already configured");
         platform = java.util.Objects.requireNonNull(value);
     }
-    public static PipePlatform platform() { return platform; }
+    public static PipePlatform platform() {
+        return platform;
+    }
+    public static boolean stressEnabled() { return stressEnabled; }
+    public static boolean stressEnabled(final boolean enabled) { stressEnabled = enabled; return stressEnabled; }
+    private static long elapsed(final long started) { return Math.max(0,System.nanoTime() - started); }
     private final ServerLevel level;
     private final PipeSavedData data;
     private final PipeGraph graph = new PipeGraph(this, TYPES);
@@ -74,7 +80,8 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     private final TimingWheel<Endpoint> scheduler = new TimingWheel<>();
     private final TimingWheel<Probe> retry = new TimingWheel<>();
     private final TransferEngine transfers = new TransferEngine();
-    private record LinkPolicy(long topology, long endpoints, boolean active) { }
+    private record LinkPolicy(long topology, long endpoints, boolean active) {
+    }
     private final Map<PipeGraph.Network,LinkPolicy> linkPolicies = new java.util.WeakHashMap<>();
     private final it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap<Wake> wakes = new it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap<>();
     private final IdentityHashMap<Object, ObjectArrayList<Endpoint>> storagePorts = new IdentityHashMap<>();
@@ -91,33 +98,63 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     private long failedCapabilities;
     private long quantity;
     private long lastNanos;
+    private long stressPlacementNanos, stressBreakingNanos, stressConnectionsNanos, stressTransfersNanos, stressTicksNanos;
+    private long stressPlacements, stressBreakings, stressConnections, stressTransfers, stressTicks;
+    private final Long2LongOpenHashMap stressBreakStarts = new Long2LongOpenHashMap();
+    private final Long2LongOpenHashMap stressPlaceStarts = new Long2LongOpenHashMap();
 
-    private PipeManager(final ServerLevel level) { this.level = level; this.data = PipeSavedData.get(level); }
+    private PipeManager(final ServerLevel level) {
+        this.level = level;
+        this.data = PipeSavedData.get(level);
+    }
     public static synchronized PipeManager get(final ServerLevel level) {
         PipeManager manager = LEVELS.get(level);
-        if (manager == null) { manager = new PipeManager(level); LEVELS.put(level, manager); managers = LEVELS.values().toArray(new PipeManager[0]); }
+        if (manager == null) {
+          manager = new PipeManager(level);
+          LEVELS.put(level, manager);
+          managers = LEVELS.values().toArray(new PipeManager[0]);
+      }
         return manager;
     }
     public static synchronized void unload(final ServerLevel level) {
         final PipeManager manager = LEVELS.remove(level);
         managers = LEVELS.values().toArray(new PipeManager[0]);
-        if (manager != null) { manager.close(); WirelessFabric.invalidate(level.getServer()); }
+        if (manager != null) {
+          manager.close();
+          WirelessFabric.invalidate(level.getServer());
+      }
     }
-    public static synchronized void shutdown() { managers = new PipeManager[0]; for (final PipeManager manager : LEVELS.values()) manager.close(); LEVELS.clear(); }
+    public static synchronized void shutdown() {
+        managers = new PipeManager[0];
+        for (final PipeManager manager : LEVELS.values()) manager.close();
+        LEVELS.clear();
+    }
     private void close() {
-        for (final Endpoint endpoint : this.endpoints.values()) { endpoint.persist(); this.scheduler.cancel(endpoint); endpoint.port.close(); }
+        for (final Endpoint endpoint : this.endpoints.values()) {
+          endpoint.persist();
+          this.scheduler.cancel(endpoint);
+          endpoint.port.close();
+      }
         this.endpoints.clear();
-        synchronized (this.storagePorts) { this.storagePorts.clear(); }
+        synchronized (this.storagePorts) {
+          this.storagePorts.clear();
+      }
         this.eager.clear();
         this.storageNotices.clear();
         for (final Probe probe : this.probes.values()) this.retry.cancel(probe);
         this.probes.clear();
     }
 
-    public void queue(final BlockPos pos) { this.mutations.add(pos.asLong()); WirelessFabric.invalidate(this.level.getServer()); }
+    public void queue(final BlockPos pos) {
+        this.mutations.add(pos.asLong());
+        WirelessFabric.invalidate(this.level.getServer());
+    }
     public void neighbor(final BlockPos pos) {
         final int pipe = this.graph.index(pos.asLong());
-        if (pipe < 0) { this.queue(pos); return; }
+        if (pipe < 0) {
+          this.queue(pos);
+          return;
+      }
         for (int face = 0; face < 6; face++) if (this.graph.needsRepair(pipe,face)) {
             this.mutations.add(pos.asLong());
             return;
@@ -173,7 +210,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     public static void storageChanged(final Object storage) {
         if (storage instanceof final BlockEntity machine) {
             if (!(machine.getLevel() instanceof final ServerLevel server)) return;
-            for (final PipeManager manager : managers) if (manager.level == server) { manager.notice(storage); break; }
+            for (final PipeManager manager : managers) if (manager.level == server) {
+              manager.notice(storage);
+              break;
+          }
             return;
         }
         for (final PipeManager manager : managers) manager.notice(storage);
@@ -181,7 +221,9 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
 
     private void notice(final Object storage) {
         if (!this.level.getServer().isSameThread()) {
-            synchronized (this.storagePorts) { if (this.storagePorts.containsKey(storage)) this.storageNotices.add(storage); }
+            synchronized (this.storagePorts) {
+              if (this.storagePorts.containsKey(storage)) this.storageNotices.add(storage);
+          }
             return;
         }
         final ObjectArrayList<Endpoint> ports = this.storagePorts.get(storage);
@@ -199,7 +241,9 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     }
 
     private void index(final Endpoint endpoint, final Object storage) {
-        synchronized (this.storagePorts) { if (storage != null) this.storagePorts.computeIfAbsent(storage, ignored -> new ObjectArrayList<>()).add(endpoint); }
+        synchronized (this.storagePorts) {
+          if (storage != null) this.storagePorts.computeIfAbsent(storage, ignored -> new ObjectArrayList<>()).add(endpoint);
+      }
     }
     private void unindex(final Endpoint endpoint, final Object storage) {
         synchronized (this.storagePorts) {
@@ -214,7 +258,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         if (this.notifying || this.transferring || (this.eager.isEmpty() && this.wakes.isEmpty()) || this.graph.pending()
                 || !this.mutations.isEmpty() || !this.scans.isEmpty() || !this.invalidated.isEmpty()) return;
         final long now = this.level.getGameTime();
-        if (this.notificationTick != now) { this.notificationTick = now; this.notificationNanos = 0; }
+        if (this.notificationTick != now) {
+          this.notificationTick = now;
+          this.notificationNanos = 0;
+      }
         final long available = PipeConfig.BUDGET_MICROS.get() * 500L - this.notificationNanos;
         if (available <= 0) return;
         final long started = System.nanoTime();
@@ -268,11 +315,24 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         this.queue(position);
     }
     public void placed(final BlockPos position, final net.minecraft.world.entity.LivingEntity placer) {
+        final boolean measure = stressEnabled;
+        final long started = measure ? System.nanoTime() : 0;
+        if (measure) this.stressPlaceStarts.put(position.asLong(),started);
         if (!(placer instanceof final Player player)) return;
         final ItemStack wrench = platform.wrench(player);
-        if (wrench.isEmpty()) return;
-        this.data.placement(position.asLong(),WrenchState.read(wrench));
-        this.queue(position);
+        if (!wrench.isEmpty()) {
+            this.data.placement(position.asLong(),WrenchState.read(wrench));
+            this.queue(position);
+        }
+    }
+    public void placementCompleted(final BlockPos position) {
+        final long started = this.stressPlaceStarts.remove(position.asLong());
+        if (started != 0) {
+            final long duration = elapsed(started);
+            this.stressPlacementNanos += duration;
+            this.stressPlacements++;
+            this.logStress("placed pipe at " + position, duration);
+        }
     }
     public void variantChanged(final BlockPos position) {
         final int pipe = this.graph.index(position.asLong());
@@ -301,11 +361,18 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             if (endpoint != null) endpoint.work.selection.reset();
         }
         this.refresh.add(position.asLong());
-        if (pipe >= 0) { this.graph.network(pipe).endpointVersion++; this.wake(this.graph.network(pipe)); WirelessFabric.policyChanged(this.level.getServer(),this,this.graph.network(pipe)); }
+        if (pipe >= 0) {
+          this.graph.network(pipe).endpointVersion++;
+          this.wake(this.graph.network(pipe));
+          WirelessFabric.policyChanged(this.level.getServer(),this,this.graph.network(pipe));
+      }
         this.nudge(position);
     }
 
     public void removed(final BlockPos position) {
+        final boolean measure = stressEnabled;
+        final long started = measure ? System.nanoTime() : 0;
+        if (measure) this.stressBreakStarts.put(position.asLong(),started);
         me.lilyorb.pipeme.core.routing.VisualSync.remove(this.level,position);
         for (int face = 0; face < 6; face++) {
             final PipeSavedData.Face saved = this.data.face(position.asLong(), face, false);
@@ -323,8 +390,33 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         this.data.configure(position.asLong(), 0);
         this.queue(position);
     }
+    public void removalCompleted(final BlockPos position) {
+        final long started = this.stressBreakStarts.remove(position.asLong());
+        if (started != 0) {
+            final long duration = elapsed(started);
+            this.stressBreakingNanos += duration;
+            this.stressBreakings++;
+            this.logStress("broke pipe at " + position, duration);
+        }
+    }
+    public void resetStressDiagnostics() {
+        this.stressPlacementNanos = 0;
+        this.stressBreakingNanos = 0;
+        this.stressConnectionsNanos = 0;
+        this.stressTransfersNanos = 0;
+        this.stressTicksNanos = 0;
+        this.stressPlacements = 0;
+        this.stressBreakings = 0;
+        this.stressConnections = 0;
+        this.stressTransfers = 0;
+        this.stressTicks = 0;
+        this.stressPlaceStarts.clear();
+        this.stressBreakStarts.clear();
+    }
 
-    private boolean loaded(final BlockPos pos) { return !this.unloadedChunks.containsKey(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)) && this.level.hasChunkAt(pos); }
+    private boolean loaded(final BlockPos pos) {
+        return !this.unloadedChunks.containsKey(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)) && this.level.hasChunkAt(pos);
+    }
 
     public void load(final LevelChunk chunk) {
         WirelessFabric.invalidate(this.level.getServer());
@@ -352,15 +444,27 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         }
     }
 
-    @Override public void visual(final PipeGraph.Network network) { me.lilyorb.pipeme.core.routing.VisualRouting.invalidate(this.level,network); }
-    @Override public void topology(final PipeGraph.Network network) { me.lilyorb.pipeme.core.routing.VisualRouting.invalidate(this.level,network); }
-    @Override public void changed(final int pipe) { this.visuals.add(this.graph.position(pipe)); }
+    @Override
+    public void visual(final PipeGraph.Network network) {
+        me.lilyorb.pipeme.core.routing.VisualRouting.invalidate(this.level,network);
+    }
+    @Override
+    public void topology(final PipeGraph.Network network) {
+        me.lilyorb.pipeme.core.routing.VisualRouting.invalidate(this.level,network);
+    }
+    @Override
+    public void changed(final int pipe) {
+        this.visuals.add(this.graph.position(pipe));
+    }
 
     @Override
     public void moved(final int pipe, final PipeGraph.Network from, final PipeGraph.Network to) {
         final long version = from.endpointVersion;
         this.endpoints.movePipe(pipe, from, to);
-        if (version != from.endpointVersion) { this.wake(from); this.wake(to); }
+        if (version != from.endpointVersion) {
+          this.wake(from);
+          this.wake(to);
+      }
     }
 
     private void removeEndpoint(final int key) {
@@ -384,7 +488,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     }
 
     private void reconcile(final long packed) {
+        final boolean measure = stressEnabled;
+        final long started = measure ? System.nanoTime() : 0;
         final BlockPos pos = BlockPos.of(packed);
+        try {
         int pipe = this.graph.index(packed);
         final BlockState state = this.loaded(pos) ? this.level.getBlockState(pos) : null;
         final PipeBlockAccess block = state != null && state.getBlock() instanceof final PipeBlockAccess value ? value : null;
@@ -395,16 +502,25 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             for (int slot = 0; slot < 48; slot++) this.removeEndpoint(pipe * 48 + slot);
             final long chunk = ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
             final LongOpenHashSet positions = this.chunks.get(chunk);
-            if (positions != null) { positions.remove(packed); if (positions.isEmpty()) this.chunks.remove(chunk); }
+            if (positions != null) {
+              positions.remove(packed);
+              if (positions.isEmpty()) this.chunks.remove(chunk);
+          }
             this.graph.remove(packed);
             for (int face = 0; face < 6; face++) if (PackedPosition.canStep(packed, face)) {
                 final long adjacent = PackedPosition.step(packed, face);
                 if (this.graph.index(adjacent) >= 0) this.refresh.add(adjacent);
             }
             pipe = -1;
-            if (this.graph.pending() && block != null) { this.mutations.add(packed); return; }
+            if (this.graph.pending() && block != null) {
+              this.mutations.add(packed);
+              return;
+          }
         }
-        if (block == null) { if (this.loaded(pos)) this.data.removePipe(packed); return; }
+        if (block == null) {
+          if (this.loaded(pos)) this.data.removePipe(packed);
+          return;
+      }
         if (pipe < 0) {
             pipe = this.graph.add(packed, block.resourceType(), this.data.configuration(packed), block.connectionTier(),platform.wireless((Block) block),resources,this.data.strictResources(packed));
             this.chunks.computeIfAbsent(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4), ignored -> new LongOpenHashSet()).add(packed);
@@ -415,11 +531,17 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
                 if (PipeState.mode(this.graph.state(pipe), face) == mode) continue;
                 for (int type = 0; type < 8; type++) this.removeEndpoint(pipe * 48 + face * 8 + type);
                 this.graph.configure(pipe, face, mode);
-                if (this.graph.pending()) { this.mutations.add(packed); break; }
+                if (this.graph.pending()) {
+                  this.mutations.add(packed);
+                  break;
+              }
             }
             if (!this.graph.pending()) for (int face = 0; face < 6; face++) if (this.graph.needsRepair(pipe,face)) {
                 this.graph.configure(pipe,face,PipeState.mode(this.graph.state(pipe),face));
-                if (this.graph.pending()) { this.mutations.add(packed); break; }
+                if (this.graph.pending()) {
+                  this.mutations.add(packed);
+                  break;
+              }
             }
         }
         final boolean functional = BasePipeBlock.functional(state);
@@ -431,6 +553,14 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         for (int face = 0; face < 6; face++) if (PackedPosition.canStep(packed, face)) {
             final long neighbor = PackedPosition.step(packed, face);
             if (this.graph.index(neighbor) >= 0) this.refresh.add(neighbor);
+        }
+        } finally {
+            if (measure) {
+                final long duration = elapsed(started);
+                this.stressConnectionsNanos += duration;
+                this.stressConnections++;
+                this.logStress("reconciled pipe at " + pos, duration);
+            }
         }
     }
 
@@ -541,9 +671,14 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     }
 
     public void tick() {
+        final boolean measureStress = stressEnabled;
+        final long stressTickStarted = measureStress ? System.nanoTime() : 0;
         this.ticking = true;
         final long started = System.nanoTime();
-        if (this.notificationTick != this.level.getGameTime()) { this.notificationTick = this.level.getGameTime(); this.notificationNanos = 0; }
+        if (this.notificationTick != this.level.getGameTime()) {
+          this.notificationTick = this.level.getGameTime();
+          this.notificationNanos = 0;
+      }
         final long budget = Math.max(0, PipeConfig.BUDGET_MICROS.get() * 1000L - this.notificationNanos);
         for (int i = 0; i < PipeConfig.ENDPOINTS.get(); i++) {
             final Object storage = this.storageNotices.poll();
@@ -568,8 +703,24 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         }
         int topology = PipeConfig.TOPOLOGY.get();
         while (topology > 0 && System.nanoTime() < topologyDeadline) {
-            if (this.graph.pending()) topology -= this.graph.advance(topology, Math.min(topology, PipeConfig.MIGRATIONS.get()), topologyDeadline);
-            else if (!this.mutations.isEmpty()) { this.reconcile(this.mutations.removeFirstLong()); topology--; }
+            if (this.graph.pending()) {
+                final boolean measure = stressEnabled;
+                final long topologyStarted = measure ? System.nanoTime() : 0;
+                try {
+                    topology -= this.graph.advance(topology, Math.min(topology, PipeConfig.MIGRATIONS.get()), topologyDeadline);
+                } finally {
+                    if (measure) {
+                        final long duration = elapsed(topologyStarted);
+                        this.stressConnectionsNanos += duration;
+                        this.stressConnections++;
+                        this.logStress("advanced graph topology", duration);
+                    }
+                }
+            }
+            else if (!this.mutations.isEmpty()) {
+                this.reconcile(this.mutations.removeFirstLong());
+                topology--;
+            }
             else if (!this.scans.isEmpty()) {
                 final ChunkScan scan = this.scans.get(this.scans.firstLongKey());
                 if (scan.step()) this.scans.removeFirst();
@@ -594,6 +745,7 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         this.ticking = false;
 
         this.drainNotifications();
+        if (measureStress) { this.stressTicksNanos += elapsed(stressTickStarted); this.stressTicks++; }
     }
 
     private void visual(final long packed) {
@@ -620,15 +772,28 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     }
 
     private void transfer(final Endpoint endpoint) {
-        if (endpoint.colorMask(true) == 0 && endpoint.work.held == null) { endpoint.state = ProviderState.WAITING_FOR_TOPOLOGY; return; }
-        if (endpoint.blockedRecovery) { endpoint.state = ProviderState.DISABLED; return; }
+        final boolean measure = stressEnabled;
+        final long started = measure ? System.nanoTime() : 0;
+        boolean counted = false;
+        try {
+        if (endpoint.colorMask(true) == 0 && endpoint.work.held == null) {
+          endpoint.state = ProviderState.WAITING_FOR_TOPOLOGY;
+          return;
+      }
+        if (endpoint.blockedRecovery) {
+          endpoint.state = ProviderState.DISABLED;
+          return;
+      }
         if (!endpoint.valid()) {
             this.refresh.add(endpoint.position);
             this.scheduler.schedule(endpoint, this.level.getGameTime() + PipeConfig.RETRY.get());
             return;
         }
         final TransferEngine.Destinations destinations = WirelessFabric.destinations(this.level.getServer(), this, endpoint.network, endpoint, endpoint.type);
-        if (destinations.size() == 0) { endpoint.state = ProviderState.WAITING_FOR_TOPOLOGY; return; }
+        if (destinations.size() == 0) {
+          endpoint.state = ProviderState.WAITING_FOR_TOPOLOGY;
+          return;
+      }
         if (this.transferring) return;
         this.transferring = true;
         final long now = this.level.getGameTime();
@@ -667,6 +832,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             this.scheduler.schedule(endpoint, next);
         } finally {
             this.transferring = false;
+            if (measure) { this.stressTransfersNanos += elapsed(started); this.stressTransfers++; counted = true; }
+        }
+        } finally {
+            if (measure && !counted) { this.stressTransfersNanos += elapsed(started); this.stressTransfers++; }
         }
     }
 
@@ -696,8 +865,12 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         return resources;
     }
 
-    public PipeGraph visualGraph() { return this.graph; }
-    public ServerLevel level() { return this.level; }
+    public PipeGraph visualGraph() {
+        return this.graph;
+    }
+    public ServerLevel level() {
+        return this.level;
+    }
     public void visualEndpoints(final int pipe, final int vertex, final me.lilyorb.pipeme.core.routing.VisualGraph target,
                                 final me.lilyorb.pipeme.core.routing.VisualRouting.Identities identities) {
         if (this.graph.wireless(pipe)) for (int face = 0; face < 6; face++) {
@@ -725,9 +898,16 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             }
         }
     }
-    public boolean visualReady() { return this.wirelessReady() && this.refresh.isEmpty() && this.invalidated.isEmpty(); }
-    public boolean wirelessReady() { return !this.graph.pending() && this.mutations.isEmpty() && this.scans.isEmpty(); }
-    public PipeGraph.Network wirelessNetwork(final BlockPos pos) { final int pipe = this.graph.index(pos.asLong()); return pipe < 0 ? null : this.graph.network(pipe); }
+    public boolean visualReady() {
+        return this.wirelessReady() && this.refresh.isEmpty() && this.invalidated.isEmpty();
+    }
+    public boolean wirelessReady() {
+        return !this.graph.pending() && this.mutations.isEmpty() && this.scans.isEmpty();
+    }
+    public PipeGraph.Network wirelessNetwork(final BlockPos pos) {
+        final int pipe = this.graph.index(pos.asLong());
+        return pipe < 0 ? null : this.graph.network(pipe);
+    }
     public int wirelessChannels(final PipeGraph.Network network, final boolean extracting, final ResourceKind type) {
         int channels = 0;
         boolean linked = false;
@@ -759,7 +939,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             for (int face = 0; face < 6; face++) {
                 if (this.graph.neighbor(pipe,face) < 0) continue;
                 final PipeSavedData.Face settings = this.data.face(position,face,false);
-                if (settings != null && settings.linkConfigured) { active = true; break; }
+                if (settings != null && settings.linkConfigured) {
+                  active = true;
+                  break;
+              }
             }
         }
         this.linkPolicies.put(network,new LinkPolicy(network.topologyVersion,network.endpointVersion,active));
@@ -808,12 +991,17 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         }
         return null;
     }
-    public void wirelessWake(final PipeGraph.Network network) { this.wake(network); }
+    public void wirelessWake(final PipeGraph.Network network) {
+        this.wake(network);
+    }
 
     public String diagnostics() {
         int providers = 0;
         int destinations = 0;
-        for (final PipeGraph.Network network : this.graph.networks()) { providers += network.providers.size(); destinations += network.destinations.size(); }
+        for (final PipeGraph.Network network : this.graph.networks()) {
+          providers += network.providers.size();
+          destinations += network.destinations.size();
+      }
         int waiting = 0, disabled = 0, held = 0, deferred = 0;
         for (final Endpoint endpoint : this.endpoints.values()) {
             if (endpoint.state == ProviderState.WAITING_FOR_TOPOLOGY) waiting++;
@@ -828,6 +1016,20 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
                 + ", waiting=" + waiting + ", disabled=" + disabled + ", buffers=" + held + ", deferred=" + deferred + ", failedCapabilities=" + this.failedCapabilities
                 + ", failed=" + this.failed + ", quantity=" + this.quantity + ", lastMicros=" + this.lastNanos / 1000
                 + ", primitiveArrayBytes=" + this.graph.estimatedArrayBytes();
+    }
+
+    public String stressDiagnostics() {
+        return "placement=" + timing(this.stressPlacements,this.stressPlacementNanos)
+                + ", break=" + timing(this.stressBreakings,this.stressBreakingNanos)
+                + ", connectionWork=" + timing(this.stressConnections,this.stressConnectionsNanos)
+                + ", transfer=" + timing(this.stressTransfers,this.stressTransfersNanos)
+                + ", tick=" + timing(this.stressTicks,this.stressTicksNanos);
+    }
+    private static String timing(final long count, final long nanos) {
+        return count + " ops / " + String.format(java.util.Locale.ROOT,"%.3f ms avg, %.3f ms total",count == 0 ? 0 : nanos / (double) count / 1_000_000.0,nanos / 1_000_000.0);
+    }
+    private void logStress(final String operation, final long nanos) {
+        LOGGER.info("[Pipe Me stress] {} in {}: {} us",operation,this.level.dimension().location(),nanos / 1_000);
     }
 
     public void validate() {
@@ -854,12 +1056,17 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         private final LevelChunk chunk;
         private int section;
         private int cell;
-        private ChunkScan(final LevelChunk chunk) { this.chunk = chunk; }
+        private ChunkScan(final LevelChunk chunk) {
+            this.chunk = chunk;
+        }
         private boolean step() {
             final LevelChunkSection[] sections = this.chunk.getSections();
             if (this.section >= sections.length || unloadedChunks.containsKey(this.chunk.getPos().toLong())) return true;
             final LevelChunkSection blocks = sections[this.section];
-            if (this.cell == 0 && (blocks == null || !blocks.maybeHas(state -> state.getBlock() instanceof PipeBlockAccess))) { this.section++; return false; }
+            if (this.cell == 0 && (blocks == null || !blocks.maybeHas(state -> state.getBlock() instanceof PipeBlockAccess))) {
+              this.section++;
+              return false;
+          }
             final int end = Math.min(4096,this.cell + 64);
             final int originX = this.chunk.getPos().getMinBlockX(), originZ = this.chunk.getPos().getMinBlockZ();
             final int originY = this.chunk.getSectionYFromSectionIndex(this.section) << 4;
@@ -867,7 +1074,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
                 final int cell = this.cell++, x = cell & 15, z = cell >>> 4 & 15, y = cell >>> 8;
                 if (blocks.getBlockState(x,y,z).getBlock() instanceof PipeBlockAccess) mutations.add(BlockPos.asLong(originX + x,originY + y,originZ + z));
             }
-            if (this.cell == 4096) { this.cell = 0; this.section++; }
+            if (this.cell == 4096) {
+              this.cell = 0;
+              this.section++;
+          }
             return false;
         }
     }
@@ -877,16 +1087,24 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
         private final PipeGraph.Network network;
         private int cursor;
         private boolean again;
-        private Wake(final PipeGraph.Network network) { this.network = network; }
+        private Wake(final PipeGraph.Network network) {
+            this.network = network;
+        }
     }
     private void wakeProviders(final long deadline) {
         int quota = PipeConfig.WAKES.get();
         while (!this.wakes.isEmpty() && quota-- > 0 && System.nanoTime() < deadline) {
             final Wake wake = this.wakes.get(this.wakes.firstIntKey());
             final PipeGraph.Network network = wake.network;
-            if (network.members.isEmpty()) { this.wakes.removeFirst(); continue; }
+            if (network.members.isEmpty()) {
+              this.wakes.removeFirst();
+              continue;
+          }
             if (wake.cursor >= network.providers.size()) {
-                if (wake.again) { wake.cursor = 0; wake.again = false; }
+                if (wake.again) {
+                  wake.cursor = 0;
+                  wake.again = false;
+              }
                 else this.wakes.removeFirst();
                 continue;
             }
@@ -902,7 +1120,10 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
     private static final class Probe extends TimingWheel.Task {
         private final long position;
         private final int key;
-        private Probe(final long position, final int key) { this.position = position; this.key = key; }
+        private Probe(final long position, final int key) {
+            this.position = position;
+            this.key = key;
+        }
     }
 
     private final class Endpoint extends EndpointRegistry.Port implements ResourcePort, TransferEngine.Destinations {
@@ -996,11 +1217,16 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             return System.nanoTime() < transferDeadline && !this.blockedRecovery && this.valid() && !graph.pending() && mutations.isEmpty() && scans.isEmpty() && invalidated.isEmpty()
                     && !this.network.dirty && graph.index(this.position) == this.pipe && graph.network(this.pipe) == this.network;
         }
-        @Override public boolean valid() {
+        @Override
+        public boolean valid() {
             return this.valid && ((this.provider && this.colorMask(true) != 0) || (this.destination && this.colorMask(false) != 0)) && loaded(this.pipePosition) && loaded(this.machinePosition) && this.port.valid();
         }
-        private int colorMask(final boolean extracting) { return PipeManager.colorMask(this.settings,this.functional,extracting,this.type); }
-        private boolean filtersEnabled() { return this.blockTier != null || this.type != platform.sharedKind() || this.tier().ordinal() >= platform.diamondTier(); }
+        private int colorMask(final boolean extracting) {
+            return PipeManager.colorMask(this.settings,this.functional,extracting,this.type);
+        }
+        private boolean filtersEnabled() {
+            return this.blockTier != null || this.type != platform.sharedKind() || this.tier().ordinal() >= platform.diamondTier();
+        }
         private int eligible(final boolean extracting, final Payload payload) {
             if (payload.type() != this.type || (extracting ? !this.provider : !this.destination)) return 0;
             if (this.functional && this.settings.routing != null) return this.port.allows(payload)
@@ -1010,17 +1236,23 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             if (!this.filtersEnabled() || !platform.filterable(payload.type())) return 1;
             final ResourceFilter filter = this.settings.filter(extracting);
             filter.enabled(true);
-            return filter.allows(this.adapter.resourceId(payload),tag -> this.adapter.resourceTag(payload,tag)) ? 1 : 0;
+            return filter.allows(this.adapter.resourceId(payload),tag -> this.adapter.resourceTag(payload,tag),nbt -> this.adapter.matchesNbt(payload,nbt)) ? 1 : 0;
         }
-        @Override public int extractionChannels(final Payload payload) { return this.eligible(true,payload)
+        @Override
+        public int extractionChannels(final Payload payload) { return this.eligible(true,payload)
                 & (this.port.handlerIdentity() instanceof final PipeConduitPort buffer ? buffer.channels() : 65535); }
-        @Override public int insertionChannels(final Payload payload) { return this.eligible(false,payload); }
-        @Override public TransferMode channelMode(final Payload payload, final int channels, final TransferMode fallback) {
+        @Override
+        public int insertionChannels(final Payload payload) {
+            return this.eligible(false,payload);
+        }
+        @Override
+        public TransferMode channelMode(final Payload payload, final int channels, final TransferMode fallback) {
             if (!this.functional || this.settings.routing == null || this.tier().ordinal() < platform.ironTier() || channels == 0) return fallback;
             final var profile = this.settings.routing.profile(true,Integer.numberOfTrailingZeros(channels));
             return profile == null ? fallback : profile.mode;
         }
-        @Override public boolean canRouteTo(final ResourcePort target, final Payload payload, final int channels) {
+        @Override
+        public boolean canRouteTo(final ResourcePort target, final Payload payload, final int channels) {
             if (this.identity() == target.identity() || this.handlerIdentity() == target.handlerIdentity()) return false;
             final int shared = channels & target.insertionChannels(payload);
             if (shared == 0) return false;
@@ -1028,24 +1260,57 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
                 return localChannels(this.pipe,endpoint.pipe,payload.type(),shared) != 0;
             return true;
         }
-        @Override public Object handlerIdentity() { return this.port.handlerIdentity(); }
-        @Override public Object networkIdentity() { return this.network; }
-        @Override public Object identity() { return this.port.identity(); }
-        @Override public int slots() { return this.port.slots(); }
-        @Override public Payload sample(final int slot, final long maximum) { return this.valid() ? this.port.sample(slot, maximum) : null; }
-        @Override public Payload extract(final int slot, final Payload resource, final long maximum, final boolean simulate) { return this.valid() ? this.port.extract(slot, resource, maximum, simulate) : null; }
-        @Override public boolean allows(final Payload resource) {
+        @Override
+        public Object handlerIdentity() {
+            return this.port.handlerIdentity();
+        }
+        @Override
+        public Object networkIdentity() {
+            return this.network;
+        }
+        @Override
+        public Object identity() {
+            return this.port.identity();
+        }
+        @Override
+        public int slots() {
+            return this.port.slots();
+        }
+        @Override
+        public Payload sample(final int slot, final long maximum) {
+            return this.valid() ? this.port.sample(slot, maximum) : null;
+        }
+        @Override
+        public Payload extract(final int slot, final Payload resource, final long maximum, final boolean simulate) {
+            return this.valid() ? this.port.extract(slot, resource, maximum, simulate) : null;
+        }
+        @Override
+        public boolean allows(final Payload resource) {
             return (this.extractionChannels(resource) | this.insertionChannels(resource)) != 0;
         }
-        @Override public double distanceTo(final ResourcePort destination) {
+        @Override
+        public double distanceTo(final ResourcePort destination) {
             if (!(destination instanceof final PipeManager.Endpoint endpoint)) return Double.POSITIVE_INFINITY;
             return this.dimension == endpoint.dimension ? this.machinePosition.distSqr(endpoint.machinePosition) : Double.POSITIVE_INFINITY;
         }
-        @Override public Object revision() { return this.network; }
-        @Override public long version() { return this.network.topologyVersion + this.network.endpointVersion; }
-        @Override public long insert(final Payload resource, final boolean simulate) { return this.insert(resource,simulate,false); }
-        @Override public long insert(final Payload resource, final boolean simulate, final boolean immediate) {
-            if (!this.destination || !this.valid()) { refresh.add(this.position); return 0; }
+        @Override
+        public Object revision() {
+            return this.network;
+        }
+        @Override
+        public long version() {
+            return this.network.topologyVersion + this.network.endpointVersion;
+        }
+        @Override
+        public long insert(final Payload resource, final boolean simulate) {
+            return this.insert(resource,simulate,false);
+        }
+        @Override
+        public long insert(final Payload resource, final boolean simulate, final boolean immediate) {
+            if (!this.destination || !this.valid()) {
+              refresh.add(this.position);
+              return 0;
+          }
             final long now = level.getGameTime();
             if (!immediate && this.rejected != null && this.rejectUntil > now && this.adapter.same(this.rejected, resource)) return 0;
             if (this.insertionChannels(resource) == 0 || this.network.dirty) return 0;
@@ -1058,17 +1323,28 @@ public final class PipeManager implements PipeGraph.Listener, me.lilyorb.pipeme.
             final long available = Math.max(0,tier.amount(this.type) - this.saved.insertionSpent);
             if (available == 0) return 0;
             final long amount = this.port.insert(resource.withAmount(Math.min(resource.amount(),available)),simulate);
-            if (!simulate && amount > 0) { this.saved.insertionSpent += amount; data.setDirty(); }
-            if (amount == 0) { this.rejected = resource; this.rejectUntil = now + 4; }
+            if (!simulate && amount > 0) {
+              this.saved.insertionSpent += amount;
+              data.setDirty();
+          }
+            if (amount == 0) {
+              this.rejected = resource;
+              this.rejectUntil = now + 4;
+          }
             else this.rejected = null;
             return amount;
         }
-        @Override public int size() { return this.network.channelReceivers[this.channel] == null ? 0 : this.network.channelReceivers[this.channel].size(); }
-        @Override public ResourcePort get(final int index) {
+        @Override
+        public int size() {
+            return this.network.channelReceivers[this.channel] == null ? 0 : this.network.channelReceivers[this.channel].size();
+        }
+        @Override
+        public ResourcePort get(final int index) {
             final PipeGraph.Destination destination = this.network.channelReceivers[this.channel].get(index);
             return endpoints.get(destination.ports.getInt(Math.floorMod(destination.cursor++, destination.ports.size())));
         }
-        @Override public ResourcePort get(final int index, final ResourcePort source, final Payload payload, final int channels) {
+        @Override
+        public ResourcePort get(final int index, final ResourcePort source, final Payload payload, final int channels) {
             return wirelessPort(this.network.channelReceivers[this.channel].get(index),source,payload,channels);
         }
     }

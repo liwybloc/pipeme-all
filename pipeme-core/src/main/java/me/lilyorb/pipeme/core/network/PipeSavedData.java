@@ -27,7 +27,9 @@ public final class PipeSavedData extends SavedData {
         if (codec != null) throw new IllegalStateException("Pipe saved data already configured");
         codec = Objects.requireNonNull(value);
     }
-    private static Codec codec() { return Objects.requireNonNull(codec,"Pipe saved data is not configured"); }
+    private static Codec codec() {
+        return Objects.requireNonNull(codec,"Pipe saved data is not configured");
+    }
     public static final int DEFAULT_PLACEMENT = 2047;
     public static final int OTHER_MODS = 256;
     public static final int OTHER_CONFIGURED = 512;
@@ -40,8 +42,12 @@ public final class PipeSavedData extends SavedData {
         public int linkExtractionChannels = 65535;
         public int linkInsertionChannels = 65535;
         public boolean linkConfigured;
-        public ResourceFilter filter(final boolean extracting) { return extracting ? this.filter : this.insertionFilter; }
-        public int resources(final boolean extracting) { return extracting ? this.resources : this.insertionResources; }
+        public ResourceFilter filter(final boolean extracting) {
+            return extracting ? this.filter : this.insertionFilter;
+        }
+        public int resources(final boolean extracting) {
+            return extracting ? this.resources : this.insertionResources;
+        }
         public void resources(final boolean extracting, final int value) {
             if (extracting) this.resources = value & 255; else this.insertionResources = value & 255;
         }
@@ -53,8 +59,12 @@ public final class PipeSavedData extends SavedData {
             if (this.routing == null) this.routing = new me.lilyorb.pipeme.core.routing.RoutingChannels();
             return this.routing;
         }
-        public int extractionChannels() { return this.routing == null ? 1 : this.routing.extraction; }
-        public int insertionChannels() { return this.routing == null ? 1 : this.routing.insertion; }
+        public int extractionChannels() {
+            return this.routing == null ? 1 : this.routing.extraction;
+        }
+        public int insertionChannels() {
+            return this.routing == null ? 1 : this.routing.insertion;
+        }
         public int colorMask(boolean extracting, ResourceKind type) {
             return routing == null ? ((resources(extracting) & 1 << type.ordinal()) != 0 ? 1 : 0) : routing.resourceMask(extracting,type,resources(extracting));
         }
@@ -91,10 +101,18 @@ public final class PipeSavedData extends SavedData {
     public static PipeSavedData get(final ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(PipeSavedData::load, PipeSavedData::new, "pipeme");
     }
-    public int placement(final long pos) { return this.placements.getOrDefault(pos,DEFAULT_PLACEMENT); }
-    public int resources(final long pos) { return this.placement(pos) & 255; }
-    public boolean conduitsAllowed(final long pos) { return (this.placement(pos) & OTHER_MODS) != 0; }
-    public boolean strictResources(final long pos) { return (this.placement(pos) & OTHER_CONFIGURED) == 0; }
+    public int placement(final long pos) {
+        return this.placements.getOrDefault(pos,DEFAULT_PLACEMENT);
+    }
+    public int resources(final long pos) {
+        return this.placement(pos) & 255;
+    }
+    public boolean conduitsAllowed(final long pos) {
+        return (this.placement(pos) & OTHER_MODS) != 0;
+    }
+    public boolean strictResources(final long pos) {
+        return (this.placement(pos) & OTHER_CONFIGURED) == 0;
+    }
     public void placement(final long pos, final int settings) {
         this.placements.put(pos,settings & DEFAULT_PLACEMENT);
         final Face[] faces = this.faces.get(pos);
@@ -110,7 +128,9 @@ public final class PipeSavedData extends SavedData {
         if (expanded == previous) return false;
         this.placements.put(pos,expanded); this.setDirty(); return true;
     }
-    public int configuration(final long pos) { return this.configurations.get(pos); }
+    public int configuration(final long pos) {
+        return this.configurations.get(pos);
+    }
     public void configure(final long pos, final int configuration) {
         if (configuration == 0) this.configurations.remove(pos);
         else this.configurations.put(pos, configuration & 4095);
@@ -268,7 +288,10 @@ public final class PipeSavedData extends SavedData {
             final int direction = value.getByte("direction");
             if (direction < 0 || direction >= 6) continue;
             final int channel = value.getByte("channel");
-            if (channel < 0 || channel >= codec().kinds().length) { data.unknownPorts.add(value.copy()); continue; }
+            if (channel < 0 || channel >= codec().kinds().length) {
+              data.unknownPorts.add(value.copy());
+              continue;
+          }
             final Face face = data.channel(value.getLong("position"), direction, codec().kinds()[channel], true);
             face.conduitWindow = value.contains("conduitWindow") ? value.getLong("conduitWindow") : Long.MIN_VALUE;
             face.conduitSpent = Math.max(0,value.getLong("conduitSpent"));

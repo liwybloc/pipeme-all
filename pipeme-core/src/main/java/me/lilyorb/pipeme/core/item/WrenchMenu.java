@@ -15,7 +15,9 @@ import net.minecraftforge.network.NetworkHooks;
 
 public final class WrenchMenu extends AbstractContainerMenu {
     private static java.util.function.Supplier<MenuType<WrenchMenu>> type;
-    public static void configure(final java.util.function.Supplier<MenuType<WrenchMenu>> menuType) { type = menuType; }
+    public static void configure(final java.util.function.Supplier<MenuType<WrenchMenu>> menuType) {
+        type = menuType;
+    }
     private final Player owner;
     private final int slot;
     private final ItemStack tool;
@@ -26,11 +28,19 @@ public final class WrenchMenu extends AbstractContainerMenu {
         if (slot < 0 || slot > 40 || (settings & ~WrenchSettings.DEFAULT) != 0) throw new IllegalArgumentException("Invalid wrench menu");
         this.owner = inventory.player; this.slot = slot; this.tool = inventory.getItem(slot); this.settings = settings; this.availableResources = availableResources;
         this.addDataSlot(new DataSlot() {
-            @Override public int get() { return WrenchMenu.this.settings; }
-            @Override public void set(final int value) { WrenchMenu.this.settings = value & WrenchSettings.DEFAULT; }
+            @Override
+            public int get() {
+                return WrenchMenu.this.settings;
+            }
+            @Override
+            public void set(final int value) {
+                WrenchMenu.this.settings = value & WrenchSettings.DEFAULT;
+            }
         });
     }
-    public static WrenchMenu client(final int id, final Inventory inventory, final FriendlyByteBuf buffer) { return new WrenchMenu(id,inventory,buffer.readUnsignedByte(),buffer.readUnsignedShort(),buffer.readUnsignedByte()); }
+    public static WrenchMenu client(final int id, final Inventory inventory, final FriendlyByteBuf buffer) {
+        return new WrenchMenu(id,inventory,buffer.readUnsignedByte(),buffer.readUnsignedShort(),buffer.readUnsignedByte());
+    }
     public static void open(final ServerPlayer player, final InteractionHand hand) {
         if (!(player.getItemInHand(hand).getItem() instanceof PipeWrenchItem)) return;
         final int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().selected : 40;
@@ -40,10 +50,18 @@ public final class WrenchMenu extends AbstractContainerMenu {
             buffer.writeByte(slot); buffer.writeShort(settings); buffer.writeByte(availableResources);
         });
     }
-    public int settings() { return this.settings; }
-    public boolean available(final WrenchSettings.Option option) { return option.resourceOrdinal() < 0 || (this.availableResources & 1 << option.resourceOrdinal()) != 0; }
-    @Override public boolean stillValid(final Player player) { return player == this.owner && player.isAlive() && player.getInventory().getItem(this.slot) == this.tool && this.tool.getItem() instanceof PipeWrenchItem; }
-    @Override public boolean clickMenuButton(final Player player, final int button) {
+    public int settings() {
+        return this.settings;
+    }
+    public boolean available(final WrenchSettings.Option option) {
+        return option.resourceOrdinal() < 0 || (this.availableResources & 1 << option.resourceOrdinal()) != 0;
+    }
+    @Override
+    public boolean stillValid(final Player player) {
+        return player == this.owner && player.isAlive() && player.getInventory().getItem(this.slot) == this.tool && this.tool.getItem() instanceof PipeWrenchItem;
+    }
+    @Override
+    public boolean clickMenuButton(final Player player, final int button) {
         if (!this.stillValid(player) || player.level().isClientSide || button < 0 || button >= WrenchSettings.options().size()) return false;
         final var option = WrenchSettings.options().get(button);
         if (!this.available(option)) return false;
@@ -53,5 +71,8 @@ public final class WrenchMenu extends AbstractContainerMenu {
         this.broadcastChanges();
         return true;
     }
-    @Override public ItemStack quickMoveStack(final Player player, final int slot) { return ItemStack.EMPTY; }
+    @Override
+    public ItemStack quickMoveStack(final Player player, final int slot) {
+        return ItemStack.EMPTY;
+    }
 }

@@ -28,10 +28,12 @@ public final class TierPipeItem extends BlockItem {
             stack.getOrCreateTagElement("BlockStateTag").putString("variant",variant.getSerializedName());
         return stack;
     }
-    @Override public boolean isFoil(final ItemStack stack) {
+    @Override
+    public boolean isFoil(final ItemStack stack) {
         return variant(stack) == PipeBlock.Variant.EPHEMERAL || super.isFoil(stack);
     }
-    @Override public void appendHoverText(final ItemStack stack, final Level level, final List<Component> tooltip, final TooltipFlag flags) {
+    @Override
+    public void appendHoverText(final ItemStack stack, final Level level, final List<Component> tooltip, final TooltipFlag flags) {
         final var variant = variant(stack);
         if (variant != PipeBlock.Variant.NORMAL)
             tooltip.add(Component.translatable("tooltip.pipeme.variant." + variant.getSerializedName()).withStyle(net.minecraft.ChatFormatting.GRAY));

@@ -31,11 +31,26 @@ public final class PipeMe {
             ? Optional.of(CoreContent.registerWireless("wireless_gas_pipe", ResourceType.CHEMICAL, MapColor.COLOR_GREEN)) : Optional.empty();
     public PipeMe() {
         if (ModList.get().isLoaded("ftbteams")) TeamAccess.configure(new TeamAccess.Teams() {
-            @Override public java.util.UUID team(final net.minecraft.server.level.ServerPlayer player) { return me.lilyorb.pipeme.integration.FTBTeamAccess.team(player); }
-            @Override public boolean member(final java.util.UUID team, final net.minecraft.server.level.ServerPlayer player) { return me.lilyorb.pipeme.integration.FTBTeamAccess.member(team,player); }
-            @Override public boolean exists(final java.util.UUID team) { return me.lilyorb.pipeme.integration.FTBTeamAccess.exists(team); }
-            @Override public String name(final java.util.UUID team) { return me.lilyorb.pipeme.integration.FTBTeamAccess.name(team); }
-            @Override public void register() { me.lilyorb.pipeme.integration.FTBTeamAccess.register(); }
+            @Override
+            public java.util.UUID team(final net.minecraft.server.level.ServerPlayer player) {
+                return me.lilyorb.pipeme.integration.FTBTeamAccess.team(player);
+            }
+            @Override
+            public boolean member(final java.util.UUID team, final net.minecraft.server.level.ServerPlayer player) {
+                return me.lilyorb.pipeme.integration.FTBTeamAccess.member(team,player);
+            }
+            @Override
+            public boolean exists(final java.util.UUID team) {
+                return me.lilyorb.pipeme.integration.FTBTeamAccess.exists(team);
+            }
+            @Override
+            public String name(final java.util.UUID team) {
+                return me.lilyorb.pipeme.integration.FTBTeamAccess.name(team);
+            }
+            @Override
+            public void register() {
+                me.lilyorb.pipeme.integration.FTBTeamAccess.register();
+            }
         });
         CoreContent.install(new PipeProtocol(),java.util.List.of(PipeTier.values()),FMLJavaModLoadingContext.get().getModEventBus());
     }

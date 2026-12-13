@@ -5,7 +5,8 @@ public final class PackedPosition {
     private static final int[] DY = {-1, 1, 0, 0, 0, 0};
     private static final int[] DZ = {0, 0, -1, 1, 0, 0};
 
-    private PackedPosition() { }
+    private PackedPosition() {
+    }
 
     public static long pack(final int x, final int y, final int z) {
         if (x < -33554432 || x > 33554431 || y < -2048 || y > 2047 || z < -33554432 || z > 33554431) {
@@ -14,9 +15,15 @@ public final class PackedPosition {
         return ((long) x & 0x3ffffffL) << 38 | ((long) z & 0x3ffffffL) << 12 | (y & 4095L);
     }
 
-    public static int x(final long pos) { return (int) (pos >> 38); }
-    public static int y(final long pos) { return (int) (pos << 52 >> 52); }
-    public static int z(final long pos) { return (int) (pos << 26 >> 38); }
+    public static int x(final long pos) {
+        return (int) (pos >> 38);
+    }
+    public static int y(final long pos) {
+        return (int) (pos << 52 >> 52);
+    }
+    public static int z(final long pos) {
+        return (int) (pos << 26 >> 38);
+    }
 
     public static boolean canStep(final long pos, final int face) {
         final int x = x(pos) + DX[face];

@@ -35,10 +35,15 @@ public abstract class PipeModel extends BakedModelWrapper<BakedModel> {
             this.arrow = Objects.requireNonNull(arrow);
             this.collar = Objects.requireNonNull(collar);
             this.clearOverlay = Objects.requireNonNull(clearOverlay);
-            synchronized (MATERIALS) { MATERIALS.add(this); }
+            synchronized (MATERIALS) {
+              MATERIALS.add(this);
+          }
         }
         public void clear() {
-            synchronized (this.cache) { this.cache.clear(); this.cachedQuads = 0; }
+            synchronized (this.cache) {
+              this.cache.clear();
+              this.cachedQuads = 0;
+          }
             this.clearOverlay.run();
         }
     }
@@ -47,15 +52,21 @@ public abstract class PipeModel extends BakedModelWrapper<BakedModel> {
         this.materials = Objects.requireNonNull(materials);
     }
     public static void clearAll() {
-        synchronized (MATERIALS) { for (final Materials materials : MATERIALS) materials.clear(); }
+        synchronized (MATERIALS) {
+          for (final Materials materials : MATERIALS) materials.clear();
+      }
     }
-    protected List<BakedQuad> extraGeometry(final BlockState state, final int[] arrows) { return List.of(); }
-    @Override public net.minecraftforge.client.ChunkRenderTypeSet getRenderTypes(final BlockState state, final RandomSource random, final ModelData data) {
+    protected List<BakedQuad> extraGeometry(final BlockState state, final int[] arrows) {
+        return List.of();
+    }
+    @Override
+    public net.minecraftforge.client.ChunkRenderTypeSet getRenderTypes(final BlockState state, final RandomSource random, final ModelData data) {
         final var base = this.originalModel.getRenderTypes(state,random,data);
         final int[] arrows = data.get(ARROWS);
         return arrows == null || arrows.length == 0 ? base : net.minecraftforge.client.ChunkRenderTypeSet.union(base,net.minecraftforge.client.ChunkRenderTypeSet.of(RenderType.cutout()));
     }
-    @Override public List<BakedQuad> getQuads(final BlockState state, final Direction side, final RandomSource random, final ModelData data, final RenderType type) {
+    @Override
+    public List<BakedQuad> getQuads(final BlockState state, final Direction side, final RandomSource random, final ModelData data, final RenderType type) {
         final int[] arrows = data.get(ARROWS);
         final boolean hasArrows = arrows != null && arrows.length != 0;
         final boolean overlayPass = type == null || type == RenderType.cutout();
@@ -76,7 +87,11 @@ public abstract class PipeModel extends BakedModelWrapper<BakedModel> {
         synchronized (this.materials.cache) {
             builds++; buildNanos += System.nanoTime() - started;
             if (immutable.size() <= 65536) {
-                while (!this.materials.cache.isEmpty() && (this.materials.cache.size() >= 4096 || this.materials.cachedQuads + immutable.size() > 65536)) { final var iterator = this.materials.cache.entrySet().iterator(); this.materials.cachedQuads -= iterator.next().getValue().size(); iterator.remove(); }
+                while (!this.materials.cache.isEmpty() && (this.materials.cache.size() >= 4096 || this.materials.cachedQuads + immutable.size() > 65536)) {
+                  final var iterator = this.materials.cache.entrySet().iterator();
+                  this.materials.cachedQuads -= iterator.next().getValue().size();
+                  iterator.remove();
+              }
                 final List<BakedQuad> old = this.materials.cache.put(arrows,immutable); this.materials.cachedQuads += immutable.size() - (old == null ? 0 : old.size());
             }
         }

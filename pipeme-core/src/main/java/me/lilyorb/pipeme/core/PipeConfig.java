@@ -34,6 +34,7 @@ public final class PipeConfig {
         SPEC = builder.build();
     }
 
-    private PipeConfig() { }
+    private PipeConfig() {
+    }
 
 }

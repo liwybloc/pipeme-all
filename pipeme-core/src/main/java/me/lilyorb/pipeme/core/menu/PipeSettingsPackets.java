@@ -1,6 +1,7 @@
 package me.lilyorb.pipeme.core.menu;
 
 import me.lilyorb.pipeme.core.PipeCore;
+import me.lilyorb.pipeme.core.transport.ResourceFilter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.api.distmarker.Dist;
@@ -11,14 +12,17 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class PipeSettingsPackets {
-    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation(PipeCore.CONTENT_NAMESPACE,"pipe_settings"), () -> "9", "9"::equals, "9"::equals);
-    public record Edit(int menu, PipeSettingsMenu.Action action, String entry, int color, boolean extracting) { }
-    public record State(int menu, PipeSettingsMenu.State settings, String message) { }
-    private PipeSettingsPackets() { }
+    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation(PipeCore.CONTENT_NAMESPACE,"pipe_settings"), () -> "10", "10"::equals, "10"::equals);
+    public record Edit(int menu, PipeSettingsMenu.Action action, String entry, int color, boolean extracting) {
+    }
+    public record State(int menu, PipeSettingsMenu.State settings, String message) {
+    }
+    private PipeSettingsPackets() {
+    }
     public static void register() {
         CHANNEL.messageBuilder(Edit.class,0,NetworkDirection.PLAY_TO_SERVER)
-                .encoder((packet,buffer) -> { buffer.writeVarInt(packet.menu); buffer.writeEnum(packet.action); buffer.writeUtf(packet.entry,512); buffer.writeByte(packet.color); buffer.writeBoolean(packet.extracting); })
-                .decoder(buffer -> new Edit(buffer.readVarInt(),buffer.readEnum(PipeSettingsMenu.Action.class),buffer.readUtf(512),buffer.readUnsignedByte(),buffer.readBoolean()))
+                .encoder((packet,buffer) -> { buffer.writeVarInt(packet.menu); buffer.writeEnum(packet.action); buffer.writeUtf(packet.entry,ResourceFilter.MAX_ENTRY_LENGTH); buffer.writeByte(packet.color); buffer.writeBoolean(packet.extracting); })
+                .decoder(buffer -> new Edit(buffer.readVarInt(),buffer.readEnum(PipeSettingsMenu.Action.class),buffer.readUtf(ResourceFilter.MAX_ENTRY_LENGTH),buffer.readUnsignedByte(),buffer.readBoolean()))
                 .consumerMainThread((packet,context) -> {
                     final ServerPlayer player = context.get().getSender();
                     if (player != null && player.containerMenu instanceof final PipeSettingsMenu menu && menu.containerId == packet.menu && menu.stillValid(player)) {
@@ -35,7 +39,9 @@ public final class PipeSettingsPackets {
                     context.get().setPacketHandled(true);
                 }).add();
     }
-    public static void edit(final int menu, final PipeSettingsMenu.Action action, final String entry, final int color, final boolean extracting) { CHANNEL.sendToServer(new Edit(menu,action,entry,color,extracting)); }
+    public static void edit(final int menu, final PipeSettingsMenu.Action action, final String entry, final int color, final boolean extracting) {
+        CHANNEL.sendToServer(new Edit(menu,action,entry,color,extracting));
+    }
     public static void sync(final ServerPlayer player, final PipeSettingsMenu menu) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),new State(menu.containerId,menu.state(),menu.message()));
     }

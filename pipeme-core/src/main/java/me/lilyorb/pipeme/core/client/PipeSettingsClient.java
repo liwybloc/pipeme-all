@@ -11,8 +11,10 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 @Mod.EventBusSubscriber(modid = PipeCore.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class PipeSettingsClient {
-    private PipeSettingsClient() { }
-    @SubscribeEvent public static void setup(final FMLClientSetupEvent event) {
+    private PipeSettingsClient() {
+    }
+    @SubscribeEvent
+    public static void setup(final FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             if (!PipeCore.menusConfigured()) return;
             MenuScreens.register(PipeCore.settingsMenu(),PipeSettingsScreen::new);

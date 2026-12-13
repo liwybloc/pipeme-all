@@ -8,7 +8,8 @@ import net.minecraftforge.fml.ModList;
 
 public final class Adapters {
     private static ResourceAdapter chemical;
-    private Adapters() { }
+    private Adapters() {
+    }
 
     public static ResourceAdapter get(final me.lilyorb.pipeme.core.transport.ResourceKind kind) {
         return switch ((ResourceType) kind) {

@@ -16,9 +16,18 @@ public final class PipeCore {
             java.util.function.Supplier<net.minecraft.world.inventory.MenuType<me.lilyorb.pipeme.core.wireless.WirelessMenu>> wirelessMenu) {
         settings = settingsMenu; wrench = wrenchMenu; wireless = wirelessMenu;
     }
-    public static net.minecraft.world.inventory.MenuType<me.lilyorb.pipeme.core.menu.PipeSettingsMenu> settingsMenu() { return settings.get(); }
-    public static net.minecraft.world.inventory.MenuType<me.lilyorb.pipeme.core.item.WrenchMenu> wrenchMenu() { return wrench.get(); }
-    public static net.minecraft.world.inventory.MenuType<me.lilyorb.pipeme.core.wireless.WirelessMenu> wirelessMenu() { return wireless.get(); }
-    public static boolean menusConfigured() { return settings != null; }
-    public PipeCore() { }
+    public static net.minecraft.world.inventory.MenuType<me.lilyorb.pipeme.core.menu.PipeSettingsMenu> settingsMenu() {
+        return settings.get();
+    }
+    public static net.minecraft.world.inventory.MenuType<me.lilyorb.pipeme.core.item.WrenchMenu> wrenchMenu() {
+        return wrench.get();
+    }
+    public static net.minecraft.world.inventory.MenuType<me.lilyorb.pipeme.core.wireless.WirelessMenu> wirelessMenu() {
+        return wireless.get();
+    }
+    public static boolean menusConfigured() {
+        return settings != null;
+    }
+    public PipeCore() {
+    }
 }

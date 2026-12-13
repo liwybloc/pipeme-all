@@ -24,10 +24,22 @@ A Minecraft Forge mod that pipes resources between blocks and dimensions. Suppor
 - **Optional**: Mekanism (gas), FTB Teams (wireless teams), JEI
 - Requires at least pipeme-core, but it won't do anything so you should get PipeMe as well and some other mods!!
 
-## Building
+## How to Build
+
+### Cloning
+```bash
+git clone https://github.com/liwybloc/pipeme-all.git
+```
+
+### Build
 
 ```bash
 ./gradlew build
+```
+
+### Jar
+```bash
+./gradlew jar
 ```
 
 ## License

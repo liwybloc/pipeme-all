@@ -37,10 +37,18 @@ public final class WirelessMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) for (int column = 0; column < 9; column++) this.addSlot(new Slot(inventory, column + row * 9 + 9, 8 + column * 18, 114 + row * 18));
         for (int column = 0; column < 9; column++) this.addSlot(new Slot(inventory, column, 8 + column * 18, 172));
     }
-    public String key() { return this.key; }
-    public boolean privateChannel() { return this.privateChannel; }
-    public String scope() { return this.scope; }
-    public String message() { return this.message; }
+    public String key() {
+        return this.key;
+    }
+    public boolean privateChannel() {
+        return this.privateChannel;
+    }
+    public String scope() {
+        return this.scope;
+    }
+    public String message() {
+        return this.message;
+    }
     public void update(final String key, final boolean privateChannel, final String scope, final String message) {
         this.key = key; this.privateChannel = privateChannel; this.scope = scope; this.message = message;
     }
@@ -55,23 +63,28 @@ public final class WirelessMenu extends AbstractContainerMenu {
             return false;
         }
     }
-    @Override public boolean stillValid(final Player player) {
+    @Override
+    public boolean stillValid(final Player player) {
         if (this.entity == null) return player.level().isClientSide;
         return player == this.viewer && player instanceof final ServerPlayer server && !this.entity.blockEntity().isRemoved()
                 && player.level() == this.entity.blockEntity().getLevel() && player.distanceToSqr(this.entity.blockEntity().getBlockPos().getCenter()) <= 64
                 && player.level().hasChunkAt(this.entity.blockEntity().getBlockPos()) && player.level().getBlockEntity(this.entity.blockEntity().getBlockPos()) == this.entity.blockEntity()
                 && this.entity.canManage(server);
     }
-    @Override public void clicked(final int slot, final int button, final ClickType type, final Player player) {
+    @Override
+    public void clicked(final int slot, final int button, final ClickType type, final Player player) {
         if (this.stillValid(player)) super.clicked(slot, button, type, player);
     }
-    @Override public ItemStack quickMoveStack(final Player player, final int index) {
+    @Override
+    public ItemStack quickMoveStack(final Player player, final int index) {
         if (!this.stillValid(player) || index < 0 || index >= this.slots.size()) return ItemStack.EMPTY;
         final Slot slot = this.slots.get(index);
         if (!slot.hasItem()) return ItemStack.EMPTY;
         final ItemStack stack = slot.getItem();
         final ItemStack original = stack.copy();
-        if (index < 27) { if (!this.moveItemStackTo(stack,27,36,false)) return ItemStack.EMPTY; }
+        if (index < 27) {
+          if (!this.moveItemStackTo(stack,27,36,false)) return ItemStack.EMPTY;
+      }
         else if (!this.moveItemStackTo(stack,0,27,false)) return ItemStack.EMPTY;
         if (stack.isEmpty()) slot.set(ItemStack.EMPTY); else slot.setChanged();
         slot.onTake(player, stack);

@@ -6,9 +6,15 @@ public final class TransferEngine {
     public interface Destinations {
         int size();
         ResourcePort get(int index);
-        default ResourcePort get(final int index, final ResourcePort source, final Payload resource, final int channels) { return this.get(index); }
-        default Object revision() { return this; }
-        default long version() { return 0; }
+        default ResourcePort get(final int index, final ResourcePort source, final Payload resource, final int channels) {
+            return this.get(index);
+        }
+        default Object revision() {
+            return this;
+        }
+        default long version() {
+            return 0;
+        }
     }
 
     public static final class Provider {
@@ -99,12 +105,18 @@ public final class TransferEngine {
                 if (!source.canRouteTo(destination,cargo,channels)) continue;
                 cargo = cargo.withAmount(Math.min(cargo.amount(), provider.remaining));
                 final long accepted = clamp(destination.insert(cargo, true, provider.immediate), cargo.amount());
-                if (!connected.getAsBoolean()) { provider.selection.defer(destination); break; }
+                if (!connected.getAsBoolean()) {
+                  provider.selection.defer(destination);
+                  break;
+              }
                 if (accepted == 0 || !destination.valid()) continue;
                 if (provider.held == null) {
                     if (!source.valid()) break;
                     final Payload simulated = source.extract(provider.selectedSlot, cargo, accepted, true);
-                    if (!connected.getAsBoolean()) { provider.selection.defer(destination); break; }
+                    if (!connected.getAsBoolean()) {
+                      provider.selection.defer(destination);
+                      break;
+                  }
                     if (simulated == null || !source.valid()) continue;
                     final long amount = Math.min(accepted, simulated.amount());
 
@@ -113,9 +125,16 @@ public final class TransferEngine {
                     provider.heldChannels = channels;
                     provider.held = source.extract(provider.selectedSlot, cargo, amount, false);
                     provider.changed.run();
-                    if (provider.held == null) { provider.originAccess = null; provider.selection.reset(); break; }
+                    if (provider.held == null) {
+                      provider.originAccess = null;
+                      provider.selection.reset();
+                      break;
+                  }
                 }
-                if (!connected.getAsBoolean()) { provider.selection.defer(destination); break; }
+                if (!connected.getAsBoolean()) {
+                  provider.selection.defer(destination);
+                  break;
+              }
                 if (!destination.valid()) break;
                 final Payload actual = provider.held.withAmount(Math.min(provider.held.amount(), Math.min(accepted, provider.remaining)));
                 if (!destination.allows(actual) || !source.canRouteTo(destination,actual,provider.heldChannels & source.extractionChannels(actual))) continue;
@@ -127,7 +146,11 @@ public final class TransferEngine {
                 final long remainder = provider.held.amount() - inserted;
                 provider.held = remainder == 0 ? null : provider.held.withAmount(remainder);
                 provider.changed.run();
-                if (provider.held == null) { provider.originAccess = null; provider.selection.reset(); break; }
+                if (provider.held == null) {
+                  provider.originAccess = null;
+                  provider.selection.reset();
+                  break;
+              }
             }
             return transferred;
         } finally {

@@ -31,18 +31,23 @@ public class PipeWrenchItem extends Item {
         if (actions != null) throw new IllegalStateException("Pipe wrench already configured");
         actions = Objects.requireNonNull(value);
     }
-    public PipeWrenchItem(final Properties properties) { super(properties); }
+    public PipeWrenchItem(final Properties properties) {
+        super(properties);
+    }
     public static boolean isPipe(final BlockState state) {
         return state.getBlock() instanceof PipeBlock || PipeManager.platform().conduit(state);
     }
 
-    @Override public InteractionResultHolder<ItemStack> use(final Level level, final Player player, final InteractionHand hand) {
+    @Override
+    public InteractionResultHolder<ItemStack> use(final Level level, final Player player, final InteractionHand hand) {
         return InteractionResultHolder.pass(player.getItemInHand(hand));
     }
-    @Override public void appendHoverText(final ItemStack stack, final Level level, final List<Component> tooltip, final TooltipFlag flags) {
+    @Override
+    public void appendHoverText(final ItemStack stack, final Level level, final List<Component> tooltip, final TooltipFlag flags) {
         tooltip.add(Component.translatable("tooltip.pipeme.wrench.menu").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
-    @Override public @NotNull InteractionResult useOn(final UseOnContext context) {
+    @Override
+    public @NotNull InteractionResult useOn(final UseOnContext context) {
         if (!isPipe(context.getLevel().getBlockState(context.getClickedPos()))) {
             final Player player = context.getPlayer();
             if (player == null || !player.isShiftKeyDown()) return InteractionResult.PASS;

@@ -7,6 +7,12 @@ public record ExtendedKind(int ordinal,String id,String label,String abbreviatio
     public static final ExtendedKind PRESSURE = new ExtendedKind(5,"pressure","Pressure","P");
     public static final ExtendedKind HEAT = new ExtendedKind(6,"heat","Heat","H");
     public static final ExtendedKind MANA = new ExtendedKind(7,"mana","Mana","M");
-    @Override public String icon() { return "pipeme_extended:block/core_" + this.id; }
-    @Override public String toString() { return this.id; }
+    @Override
+    public String icon() {
+        return "pipeme_extended:block/core_" + this.id;
+    }
+    @Override
+    public String toString() {
+        return this.id;
+    }
 }

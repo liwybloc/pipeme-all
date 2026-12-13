@@ -12,7 +12,8 @@ import net.minecraftforge.fml.ModList;
 import com.mojang.logging.LogUtils;
 
 final class NativeStorage {
-    private NativeStorage() { }
+    private NativeStorage() {
+    }
     private enum Mode { SOURCE, AIR, MANA, HEAT_MEK, HEAT_PNC }
     static final Binding SOURCE = new Binding("ars_nouveau","ars_nouveau", "com.hollingsworth.arsnouveau.api.source.ISourceTile",null,null,Mode.SOURCE);
     static final Binding AIR = new Binding("pneumaticcraft","pneumaticcraft", "me.desht.pneumaticcraft.api.tileentity.IAirHandlerMachine","me.desht.pneumaticcraft.api.PNCCapabilities","AIR_HANDLER_MACHINE_CAPABILITY",Mode.AIR);
@@ -27,8 +28,12 @@ final class NativeStorage {
         Binding(String mod,String variant,String typeName,String capabilityOwner,String capabilityName,Mode mode) {
             this.mod = mod; this.variant = variant; this.typeName = typeName; this.capabilityOwner = capabilityOwner; this.capabilityName = capabilityName; this.mode = mode;
         }
-        String variant() { return this.variant; }
-        boolean available() { return resolve() != null; }
+        String variant() {
+            return this.variant;
+        }
+        boolean available() {
+            return resolve() != null;
+        }
         private synchronized Methods resolve() {
             if (!ModList.get().isLoaded(mod)) return null;
             if (attempted) return methods;
@@ -56,14 +61,18 @@ final class NativeStorage {
             LazyOptional<Object> optional = null; Object handler = machine;
             if (api.capabilityOwner != null) {
                 try { optional = machine.getCapability((Capability<Object>)api.capabilityOwner.getField(capabilityName).get(null),side); handler = optional.orElse(null); }
-                catch (ReflectiveOperationException | LinkageError failure) { return null; }
+                catch (ReflectiveOperationException | LinkageError failure) {
+                  return null;
+              }
             }
             if (!api.type.isInstance(handler)) return null;
             return new Access(machine,handler,optional,variant,mode,api);
         }
     }
-    private record Methods(Class<?> type,Class<?> capabilityOwner,Method current,Method capacity,Method constraint,Method limit,Method add,Method remove) { }
-    private record HeatState(long tick,double observed,double pending) { }
+    private record Methods(Class<?> type,Class<?> capabilityOwner,Method current,Method capacity,Method constraint,Method limit,Method add,Method remove) {
+    }
+    private record HeatState(long tick,double observed,double pending) {
+    }
     private static final Map<Object,HeatState> HEAT = new WeakHashMap<>();
     static final class Access {
         private static final double MIN_HEAT = 300.0, MAX_HEAT = 2000.0;
@@ -76,19 +85,39 @@ final class NativeStorage {
         Access(BlockEntity machine,Object handler,LazyOptional<Object> optional,String variant,Mode mode,Methods api) {
             this.machine = machine; this.handler = handler; this.optional = optional; this.variant = variant; this.mode = mode; this.api = api;
         }
-        Object handler() { return handler; }
-        LazyOptional<Object> optional() { return optional; }
-        String variant() { return variant; }
-        private boolean thermal() { return mode == Mode.HEAT_MEK || mode == Mode.HEAT_PNC; }
+        Object handler() {
+            return handler;
+        }
+        LazyOptional<Object> optional() {
+            return optional;
+        }
+        String variant() {
+            return variant;
+        }
+        private boolean thermal() {
+            return mode == Mode.HEAT_MEK || mode == Mode.HEAT_PNC;
+        }
         private Object call(Method method,Object... arguments) {
             try { return method.invoke(handler,arguments); }
-            catch (IllegalAccessException failure) { throw new IllegalStateException(failure); }
-            catch (InvocationTargetException failure) { throw new IllegalStateException("Native resource handler failed",failure.getCause()); }
+            catch (IllegalAccessException failure) {
+              throw new IllegalStateException(failure);
+          }
+            catch (InvocationTargetException failure) {
+              throw new IllegalStateException("Native resource handler failed",failure.getCause());
+          }
         }
-        private double number(Method method) { return ((Number)call(method)).doubleValue(); }
-        private boolean flag(Method method) { return Boolean.TRUE.equals(call(method)); }
-        private long count(Method method) { return Math.max(0,((Number)call(method)).longValue()); }
-        private long integerAmount(double value) { return Double.isFinite(value) && value > 0 ? (long)Math.min(Integer.MAX_VALUE,Math.floor(value)) : 0; }
+        private double number(Method method) {
+            return ((Number)call(method)).doubleValue();
+        }
+        private boolean flag(Method method) {
+            return Boolean.TRUE.equals(call(method));
+        }
+        private long count(Method method) {
+            return Math.max(0,((Number)call(method)).longValue());
+        }
+        private long integerAmount(double value) {
+            return Double.isFinite(value) && value > 0 ? (long)Math.min(Integer.MAX_VALUE,Math.floor(value)) : 0;
+        }
         private double heatCapacity() {
             if (mode == Mode.HEAT_MEK && count(api.constraint) == 0) return 0;
             final double value = number(api.capacity); return Double.isFinite(value) && value > 0 ? value : 0;
@@ -110,12 +139,18 @@ final class NativeStorage {
             }
         }
         long available() {
-            if (thermal()) { final double capacity = heatCapacity(); return integerAmount(effectiveHeat(capacity) - capacity * MIN_HEAT); }
+            if (thermal()) {
+              final double capacity = heatCapacity();
+              return integerAmount(effectiveHeat(capacity) - capacity * MIN_HEAT);
+          }
             final long current = count(api.current);
             return mode == Mode.SOURCE ? Math.min(current,count(api.limit)) : Math.min(Integer.MAX_VALUE,current);
         }
         long room() {
-            if (thermal()) { final double capacity = heatCapacity(); return integerAmount(capacity * MAX_HEAT - effectiveHeat(capacity)); }
+            if (thermal()) {
+              final double capacity = heatCapacity();
+              return integerAmount(capacity * MAX_HEAT - effectiveHeat(capacity));
+          }
             if ((mode == Mode.SOURCE || mode == Mode.MANA) && !flag(api.constraint)) return 0;
             if (mode == Mode.AIR) {
                 final double pressure = Math.min(number(api.constraint),number(api.limit)) - .05;
@@ -125,8 +160,12 @@ final class NativeStorage {
             }
             return Math.min(Integer.MAX_VALUE,Math.max(0,count(api.capacity) - count(api.current)));
         }
-        long add(long amount) { return change(Math.min(amount,room()),true); }
-        long remove(long amount) { return change(Math.min(amount,available()),false); }
+        long add(long amount) {
+            return change(Math.min(amount,room()),true);
+        }
+        long remove(long amount) {
+            return change(Math.min(amount,available()),false);
+        }
         private long change(long amount,boolean inserting) {
             if (amount <= 0) return 0;
             final int requested = (int)Math.min(Integer.MAX_VALUE,amount);

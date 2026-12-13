@@ -21,17 +21,28 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.network.NetworkHooks;
 
 public class WirelessPipeBlock extends PipeBlock {
-    public WirelessPipeBlock(final ResourceKind type, final PipeRate tier, final Properties properties) { super(type,tier,properties); }
-    @Override protected boolean wireless() { return true; }
-    @Override public VoxelShape getShape(final BlockState state, final BlockGetter level, final BlockPos pos, final CollisionContext context) {
+    public WirelessPipeBlock(final ResourceKind type, final PipeRate tier, final Properties properties) {
+        super(type,tier,properties);
+    }
+    @Override
+    protected boolean wireless() {
+        return true;
+    }
+    @Override
+    public VoxelShape getShape(final BlockState state, final BlockGetter level, final BlockPos pos, final CollisionContext context) {
         return WirelessPipeGeometry.shape(state);
     }
-    @Override public BlockEntity newBlockEntity(final BlockPos position, final BlockState state) { return platform().wirelessEntity(position,state); }
-    @Override public void setPlacedBy(final Level level, final BlockPos pos, final BlockState state, final LivingEntity placer, final ItemStack stack) {
+    @Override
+    public BlockEntity newBlockEntity(final BlockPos position, final BlockState state) {
+        return platform().wirelessEntity(position,state);
+    }
+    @Override
+    public void setPlacedBy(final Level level, final BlockPos pos, final BlockState state, final LivingEntity placer, final ItemStack stack) {
         super.setPlacedBy(level,pos,state,placer,stack);
         if (placer instanceof final ServerPlayer player && level.getBlockEntity(pos) instanceof final WirelessMenuAccess entity) entity.claim(player);
     }
-    @Override public InteractionResult use(final BlockState state, final Level level, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult hit) {
+    @Override
+    public InteractionResult use(final BlockState state, final Level level, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult hit) {
         if (platform().passThrough(player.getItemInHand(hand))) return InteractionResult.PASS;
         final var offset = hit.getLocation().subtract(net.minecraft.world.phys.Vec3.atCenterOf(pos));
         if (Math.max(Math.abs(offset.x),Math.max(Math.abs(offset.y),Math.abs(offset.z))) > (CORE_MAX - CORE_MIN - 2) / 32.0 + 0.000001) {
@@ -45,15 +56,25 @@ public class WirelessPipeBlock extends PipeBlock {
             return super.use(state,level,pos,player,hand,hit);
         }
         if (player instanceof final ServerPlayer server && level.getBlockEntity(pos) instanceof final WirelessMenuAccess entity) {
-            if (!entity.canManage(server)) { server.displayClientMessage(net.minecraft.network.chat.Component.literal("This wireless pipe belongs to another private scope."), true); return InteractionResult.FAIL; }
+            if (!entity.canManage(server)) {
+              server.displayClientMessage(net.minecraft.network.chat.Component.literal("This wireless pipe belongs to another private scope."), true);
+              return InteractionResult.FAIL;
+          }
             try { entity.claim(server); }
-            catch (final IllegalStateException unavailable) { server.displayClientMessage(net.minecraft.network.chat.Component.literal(unavailable.getMessage()), true); return InteractionResult.FAIL; }
+            catch (final IllegalStateException unavailable) {
+              server.displayClientMessage(net.minecraft.network.chat.Component.literal(unavailable.getMessage()), true);
+              return InteractionResult.FAIL;
+          }
             NetworkHooks.openScreen(server, (MenuProvider) entity.blockEntity(), entity::writeMenu);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
-    @Override public void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState next, final boolean moving) {
-        if (state.getBlock() != next.getBlock() && !level.isClientSide && level.getBlockEntity(pos) instanceof final WirelessMenuAccess entity) { entity.disconnect(); entity.dropUpgrade(); }
+    @Override
+    public void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState next, final boolean moving) {
+        if (state.getBlock() != next.getBlock() && !level.isClientSide && level.getBlockEntity(pos) instanceof final WirelessMenuAccess entity) {
+          entity.disconnect();
+          entity.dropUpgrade();
+      }
         super.onRemove(state,level,pos,next,moving);
     }
 }

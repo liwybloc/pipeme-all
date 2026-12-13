@@ -20,15 +20,23 @@ import org.jetbrains.annotations.NotNull;
 public abstract class BasePipeBlock extends Block implements net.minecraft.world.level.block.SimpleWaterloggedBlock {
     public enum Connection implements StringRepresentable {
         NONE, CONNECTED, PROVIDER, DESTINATION;
-        @Override public @NotNull String getSerializedName() { return this.name().toLowerCase(java.util.Locale.ROOT); }
+        @Override
+        public @NotNull String getSerializedName() {
+            return this.name().toLowerCase(java.util.Locale.ROOT);
+        }
     }
     public enum Variant implements StringRepresentable {
         NORMAL, EPHEMERAL, FUNCTIONAL;
-        @Override public String getSerializedName() { return name().toLowerCase(java.util.Locale.ROOT); }
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
     }
     public static final net.minecraft.world.level.block.state.properties.BooleanProperty WATERLOGGED = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
     public static final EnumProperty<Variant> VARIANT = EnumProperty.create("variant",Variant.class);
-    public static boolean functional(final BlockState state) { return state.hasProperty(VARIANT) && state.getValue(VARIANT) == Variant.FUNCTIONAL; }
+    public static boolean functional(final BlockState state) {
+        return state.hasProperty(VARIANT) && state.getValue(VARIANT) == Variant.FUNCTIONAL;
+    }
     public static final double CORE_MIN = 4, CORE_MAX = 12, HEAD_MIN = 2.5, HEAD_MAX = 13.5, HEAD_DEPTH = 3;
     @SuppressWarnings("unchecked")
     public static final EnumProperty<Connection>[] FACES = new EnumProperty[]{
@@ -61,8 +69,14 @@ public abstract class BasePipeBlock extends Block implements net.minecraft.world
 
         this.registerDefaultState(state.setValue(VARIANT,Variant.FUNCTIONAL).setValue(WATERLOGGED,false));
     }
-    @Override protected void createBlockStateDefinition(final StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACES); builder.add(VARIANT); builder.add(WATERLOGGED); }
-    @Override public @NotNull VoxelShape getShape(final @NotNull BlockState state, final @NotNull BlockGetter level, final @NotNull BlockPos pos, final @NotNull CollisionContext context) {
+    @Override
+    protected void createBlockStateDefinition(final StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACES);
+        builder.add(VARIANT);
+        builder.add(WATERLOGGED);
+    }
+    @Override
+    public @NotNull VoxelShape getShape(final @NotNull BlockState state, final @NotNull BlockGetter level, final @NotNull BlockPos pos, final @NotNull CollisionContext context) {
         int mask = 0, ends = 0;
         for (int face = 0; face < 6; face++) {
             final Connection connection = state.getValue(FACES[face]);
@@ -71,18 +85,26 @@ public abstract class BasePipeBlock extends Block implements net.minecraft.world
         }
         final int key = mask | ends << 6;
         VoxelShape shape = SHAPES[key];
-        if (shape == null) { shape = Shapes.or(SHAPES[mask],ENDS[ends]); SHAPES[key] = shape; }
+        if (shape == null) {
+          shape = Shapes.or(SHAPES[mask],ENDS[ends]);
+          SHAPES[key] = shape;
+      }
         return shape;
     }
-    protected static VoxelShape machineEnds(final int mask) { return ENDS[mask]; }
-    @Override public net.minecraft.world.level.material.FluidState getFluidState(final BlockState state) {
+    protected static VoxelShape machineEnds(final int mask) {
+        return ENDS[mask];
+    }
+    @Override
+    public net.minecraft.world.level.material.FluidState getFluidState(final BlockState state) {
         return state.getValue(WATERLOGGED) ? net.minecraft.world.level.material.Fluids.WATER.getSource(false) : super.getFluidState(state);
     }
-    @Override public BlockState updateShape(final BlockState state, final Direction direction, final BlockState adjacent, final net.minecraft.world.level.LevelAccessor level, final BlockPos position, final BlockPos adjacentPosition) {
+    @Override
+    public BlockState updateShape(final BlockState state, final Direction direction, final BlockState adjacent, final net.minecraft.world.level.LevelAccessor level, final BlockPos position, final BlockPos adjacentPosition) {
         if (state.getValue(WATERLOGGED)) level.scheduleTick(position,net.minecraft.world.level.material.Fluids.WATER,net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
         return super.updateShape(state,direction,adjacent,level,position,adjacentPosition);
     }
-    @Override public VoxelShape getCollisionShape(final BlockState state, final BlockGetter level, final BlockPos pos, final CollisionContext context) {
+    @Override
+    public VoxelShape getCollisionShape(final BlockState state, final BlockGetter level, final BlockPos pos, final CollisionContext context) {
         return state.getValue(VARIANT) == Variant.EPHEMERAL ? Shapes.empty() : getShape(state,level,pos,context);
     }
     public static BlockState visual(final BlockState state, final int packed) {
@@ -112,12 +134,16 @@ public abstract class BasePipeBlock extends Block implements net.minecraft.world
             if (first < HEAD_MIN / 16 - 0.000001 || first > HEAD_MAX / 16 + 0.000001 || second < HEAD_MIN / 16 - 0.000001 || second > HEAD_MAX / 16 + 0.000001) continue;
             if ((face & 1) == 0 ? coordinate > HEAD_DEPTH / 16 + 0.000001 : coordinate < 1 - HEAD_DEPTH / 16 - 0.000001) continue;
             final double score = Math.abs(coordinate - .5);
-            if (score > distance) { selected = Direction.from3DDataValue(face); distance = score; }
+            if (score > distance) {
+              selected = Direction.from3DDataValue(face);
+              distance = score;
+          }
         }
         return selected != null ? selected : Direction.getNearest((float) (local.x - .5),(float) (local.y - .5),(float) (local.z - .5));
     }
     protected abstract boolean openSettings(net.minecraft.server.level.ServerPlayer viewer, BlockPos position, int face);
-    @Override public net.minecraft.world.@NotNull InteractionResult use(final @NotNull BlockState state, final @NotNull Level level, final @NotNull BlockPos pos,
+    @Override
+    public net.minecraft.world.@NotNull InteractionResult use(final @NotNull BlockState state, final @NotNull Level level, final @NotNull BlockPos pos,
                                                                         final net.minecraft.world.entity.player.Player player, final net.minecraft.world.@NotNull InteractionHand hand, final net.minecraft.world.phys.@NotNull BlockHitResult hit) {
         if (!player.getItemInHand(hand).isEmpty()) return net.minecraft.world.InteractionResult.PASS;
         final net.minecraft.world.phys.Vec3 offset = hit.getLocation().subtract(net.minecraft.world.phys.Vec3.atCenterOf(pos));
@@ -128,25 +154,38 @@ public abstract class BasePipeBlock extends Block implements net.minecraft.world
         }
         return state.getValue(FACES[face]) != Connection.NONE ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.PASS;
     }
-    @Override public void setPlacedBy(final Level level, final BlockPos position, final BlockState state, final net.minecraft.world.entity.LivingEntity placer, final net.minecraft.world.item.ItemStack stack) {
+    @Override
+    public void setPlacedBy(final Level level, final BlockPos position, final BlockState state, final net.minecraft.world.entity.LivingEntity placer, final net.minecraft.world.item.ItemStack stack) {
         super.setPlacedBy(level,position,state,placer,stack);
-        if (level instanceof final ServerLevel server) PipeRuntime.access(server).placed(position,placer);
+        if (level instanceof final ServerLevel server) {
+            final var manager = PipeRuntime.access(server);
+            manager.placed(position,placer);
+            manager.placementCompleted(position);
+        }
     }
-    @Override public void onPlace(final @NotNull BlockState state, final @NotNull Level level, final @NotNull BlockPos pos, final @NotNull BlockState old, final boolean moving) {
+    @Override
+    public void onPlace(final @NotNull BlockState state, final @NotNull Level level, final @NotNull BlockPos pos, final @NotNull BlockState old, final boolean moving) {
         super.onPlace(state,level,pos,old,moving);
         if (level instanceof final ServerLevel server) {
             if (state.getBlock() != old.getBlock()) PipeRuntime.access(server).queue(pos);
             else if (state.getValue(VARIANT) != old.getValue(VARIANT)) PipeRuntime.access(server).variantChanged(pos);
         }
     }
-    @Override public void onRemove(final BlockState state, final @NotNull Level level, final @NotNull BlockPos pos, final BlockState next, final boolean moving) {
-        if (state.getBlock() != next.getBlock() && level instanceof final ServerLevel server) PipeRuntime.access(server).removed(pos);
+    @Override
+    public void onRemove(final BlockState state, final @NotNull Level level, final @NotNull BlockPos pos, final BlockState next, final boolean moving) {
+        if (state.getBlock() != next.getBlock() && level instanceof final ServerLevel server) {
+            final var manager = PipeRuntime.access(server);
+            manager.removed(pos);
+            manager.removalCompleted(pos);
+        }
         super.onRemove(state,level,pos,next,moving);
     }
-    @Override public void neighborChanged(final @NotNull BlockState state, final @NotNull Level level, final @NotNull BlockPos pos, final @NotNull Block block, final @NotNull BlockPos neighbor, final boolean moving) {
+    @Override
+    public void neighborChanged(final @NotNull BlockState state, final @NotNull Level level, final @NotNull BlockPos pos, final @NotNull Block block, final @NotNull BlockPos neighbor, final boolean moving) {
         if (level instanceof final ServerLevel server) PipeRuntime.access(server).neighbor(pos);
     }
-    @Override public void onNeighborChange(final BlockState state, final net.minecraft.world.level.LevelReader level, final BlockPos pos, final BlockPos neighbor) {
+    @Override
+    public void onNeighborChange(final BlockState state, final net.minecraft.world.level.LevelReader level, final BlockPos pos, final BlockPos neighbor) {
         if (level instanceof final ServerLevel server) PipeRuntime.access(server).neighbor(pos);
     }
 }

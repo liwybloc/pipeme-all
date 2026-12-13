@@ -21,8 +21,10 @@ public interface PipeNetworkAccess {
     int wirelessChannels(PipeGraph.Network network, boolean extracting, ResourceKind type);
     void visualEndpoints(int pipe, int vertex, VisualGraph target, VisualRouting.Identities identities);
     void placed(BlockPos position, LivingEntity placer);
+    void placementCompleted(BlockPos position);
     void queue(BlockPos position);
     void variantChanged(BlockPos position);
     void removed(BlockPos position);
+    void removalCompleted(BlockPos position);
     void neighbor(BlockPos position);
 }

@@ -7,7 +7,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class WirelessPipeGeometry {
     private static final VoxelShape[] SHAPES = new VoxelShape[4096];
-    private WirelessPipeGeometry() { }
+    private WirelessPipeGeometry() {
+    }
     static {
         final double min = BasePipeBlock.CORE_MIN + 1, max = BasePipeBlock.CORE_MAX - 1;
         final var core = Block.box(min,min,min,max,max,max);

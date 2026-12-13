@@ -33,13 +33,19 @@ public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core
         final var stored = incoming ? this.saved.bridge : this.saved.bridgeOutput;
         if (this.contents == null && stored != null) {
             try { this.contents = this.adapter.load(stored); }
-            catch (final RuntimeException failure) { this.blocked = true; }
+            catch (final RuntimeException failure) {
+              this.blocked = true;
+          }
             this.blocked |= this.contents == null;
         }
         this.blocked |= this.contents != null && this.contents.type() != this.type;
     }
-    public void signal(final Object signal) { this.signal = signal; }
-    public int channels() { return this.contents == null ? 65535 : this.saved.bridgeChannels; }
+    public void signal(final Object signal) {
+        this.signal = signal;
+    }
+    public int channels() {
+        return this.contents == null ? 65535 : this.saved.bridgeChannels;
+    }
     public long receive(final Payload resource, final boolean simulate) {
         if (!this.incoming || !this.allowsExternal(resource,true)) return 0;
         final int channels = PipeManager.get(this.level).conduitChannels(this.position,this.face,this.type,resource);
@@ -47,10 +53,18 @@ public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core
         if (!simulate) this.saved.bridgeChannels = channels;
         return this.insert(resource,simulate);
     }
-    public long capacity() { return PipeManager.platform().conduitCapacity(this.type); }
-    public Payload contents() { return this.blocked ? null : this.contents; }
-    public boolean permitsExternal(final boolean inserting) { return this.owner.allowsRole(net.minecraft.core.Direction.from3DDataValue(this.face),this.type,inserting); }
-    public boolean allowsExternal(final Payload resource, final boolean inserting) { return this.valid() && PipeManager.get(this.level).conduitAllows(this.position,this.face,this.type,resource,inserting); }
+    public long capacity() {
+        return PipeManager.platform().conduitCapacity(this.type);
+    }
+    public Payload contents() {
+        return this.blocked ? null : this.contents;
+    }
+    public boolean permitsExternal(final boolean inserting) {
+        return this.owner.allowsRole(net.minecraft.core.Direction.from3DDataValue(this.face),this.type,inserting);
+    }
+    public boolean allowsExternal(final Payload resource, final boolean inserting) {
+        return this.valid() && PipeManager.get(this.level).conduitAllows(this.position,this.face,this.type,resource,inserting);
+    }
     public Payload export(final Payload resource, final long maximum, final boolean simulate) {
         if (this.exporting || maximum <= 0 || !this.allowsExternal(resource,false)) return null;
         final var tier = PipeManager.get(this.level).tier(this.position,this.face);
@@ -62,7 +76,10 @@ public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core
         try {
             final Payload result = this.extract(0,resource,Math.min(maximum,available),false);
             if (result != null) {
-                if (expired) { this.saved.conduitWindow = now; this.saved.conduitSpent = 0; }
+                if (expired) {
+                  this.saved.conduitWindow = now;
+                  this.saved.conduitSpent = 0;
+              }
                 this.saved.conduitSpent += result.amount();
                 PipeSavedData.get(this.level).setDirty();
             }
@@ -71,22 +88,36 @@ public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core
     }
     private void changed() {
 
-        if (this.incoming) { this.saved.bridgeInputLive = this.contents; this.saved.bridge = null; }
+        if (this.incoming) {
+          this.saved.bridgeInputLive = this.contents;
+          this.saved.bridge = null;
+      }
         else { this.saved.bridgeOutputLive = this.contents; this.saved.bridgeOutput = null; }
         PipeSavedData.get(this.level).setDirty();
         PipeManager.storageChanged(this.signal);
     }
-    @Override public boolean valid() {
+    @Override
+    public boolean valid() {
         if (!this.level.getServer().isSameThread()) return false;
         final var chunk = this.level.getChunkSource().getChunkNow(this.position.getX() >> 4,this.position.getZ() >> 4);
         return !this.blocked && chunk != null && chunk.getBlockEntity(this.position,net.minecraft.world.level.chunk.LevelChunk.EntityCreationType.CHECK) instanceof final ConduitEntity owner
                 && owner == this.owner && owner.owns(this.face,this.type,this,this.incoming)
                 && owner.connected(net.minecraft.core.Direction.from3DDataValue(this.face),this.type);
     }
-    @Override public Object identity() { return this; }
-    @Override public int slots() { return 1; }
-    @Override public Payload sample(final int slot, final long maximum) { return this.contents == null ? null : this.contents.withAmount(Math.min(maximum,this.contents.amount())); }
-    @Override public Payload extract(final int slot, final Payload resource, final long maximum, final boolean simulate) {
+    @Override
+    public Object identity() {
+        return this;
+    }
+    @Override
+    public int slots() {
+        return 1;
+    }
+    @Override
+    public Payload sample(final int slot, final long maximum) {
+        return this.contents == null ? null : this.contents.withAmount(Math.min(maximum,this.contents.amount()));
+    }
+    @Override
+    public Payload extract(final int slot, final Payload resource, final long maximum, final boolean simulate) {
         if (this.contents == null || !this.adapter.same(this.contents,resource)) return null;
         final long amount = Math.min(this.contents.amount(),maximum);
         if (amount <= 0) return null;
@@ -98,12 +129,16 @@ public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core
         }
         return result;
     }
-    @Override public long insert(final Payload resource, final boolean simulate) {
+    @Override
+    public long insert(final Payload resource, final boolean simulate) {
         if (this.blocked || resource.amount() <= 0 || resource.type() != this.type || this.contents != null && !this.adapter.same(this.contents,resource)) return 0;
         final long stored = this.contents == null ? 0 : this.contents.amount();
         final long capacity = PipeManager.platform().conduitCapacity(resource);
         final long accepted = Math.max(0,Math.min(capacity - stored,resource.amount()));
-        if (accepted > 0 && !simulate) { this.contents = resource.withAmount(stored + accepted); this.changed(); }
+        if (accepted > 0 && !simulate) {
+          this.contents = resource.withAmount(stored + accepted);
+          this.changed();
+      }
         return accepted;
     }
 }

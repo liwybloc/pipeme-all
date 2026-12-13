@@ -30,11 +30,12 @@ public final class MekanismAdapter implements ResourceAdapter {
     @Override public String resourceId(final Payload payload) { return ((GasStack) payload.variant()).getTypeRegistryName().toString(); }
     @Override public boolean resourceTag(final Payload payload, final String tag) { return Objects.requireNonNull(MekanismAPI.gasRegistry().tags()).getTag(TagKey.create(MekanismAPI.GAS_REGISTRY_NAME,new ResourceLocation(tag))).contains(((GasStack) payload.variant()).getType()); }
 
+    @SuppressWarnings({"ConstantValue", "DataFlowIssue"})
     @Override
     public ResourcePort open(final BlockEntity machine, final Direction side, final ResourceFilter filter, final Runnable invalidated) {
         final LazyOptional<IGasHandler> optional = machine.getCapability(GAS, side);
         final IGasHandler handler = optional.orElse(null);
-        if (handler == null) return null;
+        if(handler == null) return null;
         final NonNullConsumer<LazyOptional<IGasHandler>> listener = ignored -> invalidated.run();
         optional.addListener(listener);
         return new ResourcePort() {
@@ -70,7 +71,13 @@ public final class MekanismAdapter implements ResourceAdapter {
     private static Payload gas(final GasStack stack, final long maximum) {
         return stack.isEmpty() ? null : new Payload(ResourceType.CHEMICAL, new GasStack(stack, 1), Math.min(maximum, stack.getAmount()));
     }
-    @Override public boolean same(final Payload a, final Payload b) { return a.variant() instanceof GasStack x && b.variant() instanceof GasStack y && x.isTypeEqual(y); }
-    @Override public CompoundTag save(final Payload resource) { return new GasStack((GasStack) resource.variant(), resource.amount()).write(new CompoundTag()); }
-    @Override public Payload load(final CompoundTag tag) { return gas(GasStack.readFromNBT(tag), Long.MAX_VALUE); }
+    @Override public boolean same(final Payload a, final Payload b) {
+        return a.variant() instanceof GasStack x && b.variant() instanceof GasStack y && x.isTypeEqual(y);
+    }
+    @Override public CompoundTag save(final Payload resource) {
+        return new GasStack((GasStack) resource.variant(), resource.amount()).write(new CompoundTag());
+    }
+    @Override public Payload load(final CompoundTag tag) {
+        return gas(GasStack.readFromNBT(tag), Long.MAX_VALUE);
+    }
 }

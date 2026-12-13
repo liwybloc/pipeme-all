@@ -14,8 +14,10 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 @Mod.EventBusSubscriber(modid=PipeCore.MODID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class PipeVariantClient {
-    private PipeVariantClient() { }
-    @SubscribeEvent public static void setup(final FMLClientSetupEvent event) {
+    private PipeVariantClient() {
+    }
+    @SubscribeEvent
+    public static void setup(final FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             final ResourceLocation property = new ResourceLocation(PipeCore.CONTENT_NAMESPACE,"variant");
             for (final var item : ForgeRegistries.ITEMS.getValues()) if (item instanceof final BlockItem block && block.getBlock() instanceof PipeBlock) {

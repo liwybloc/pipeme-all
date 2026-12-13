@@ -9,7 +9,9 @@ public record ChannelKey(ResourceKind type, Scope scope, String key) {
         public Scope {
             if (kind == null || (kind == Kind.PUBLIC) != (id == null)) throw new IllegalArgumentException("Invalid channel scope");
         }
-        public static Scope publicScope() { return new Scope(Kind.PUBLIC, null); }
+        public static Scope publicScope() {
+            return new Scope(Kind.PUBLIC, null);
+        }
     }
     public ChannelKey {
         if (type == null || scope == null) throw new IllegalArgumentException();

@@ -55,7 +55,8 @@ public final class CoreContent {
     public static final java.util.Map<PipeRate, RegistryObject<Item>> UPGRADES = new java.util.LinkedHashMap<>();
     private static PipePlatform protocol;
     private static PipeRate base;
-    private CoreContent() { }
+    private CoreContent() {
+    }
     private static void registerTiers(final PipePlatform platform, final java.util.List<? extends PipeRate> tiers) {
         base = tiers.get(0);
         for (final PipeRate tier : tiers) {
@@ -124,58 +125,101 @@ public final class CoreContent {
         PipeUpgrade.configure(platform::kinds, kind -> platform.resourceAvailable(kind.ordinal()));
         me.lilyorb.pipeme.core.item.WrenchMenu.configure(WRENCH_MENU);
         me.lilyorb.pipeme.core.item.PipeWrenchItem.configure(new me.lilyorb.pipeme.core.item.PipeWrenchItem.Actions() {
-            @Override public void openMenu(final net.minecraft.server.level.ServerPlayer player, final net.minecraft.world.InteractionHand hand) {
+            @Override
+            public void openMenu(final net.minecraft.server.level.ServerPlayer player, final net.minecraft.world.InteractionHand hand) {
                 me.lilyorb.pipeme.core.item.WrenchMenu.open(player,hand);
             }
-            @Override public boolean mayManage(final net.minecraft.server.level.ServerPlayer player, final net.minecraft.core.BlockPos position) {
+            @Override
+            public boolean mayManage(final net.minecraft.server.level.ServerPlayer player, final net.minecraft.core.BlockPos position) {
                 return !(player.serverLevel().getBlockEntity(position) instanceof final WirelessPipeEntity wireless) || wireless.canManage(player);
             }
-            @Override public net.minecraft.core.Direction face(final net.minecraft.world.item.context.UseOnContext context) {
+            @Override
+            public net.minecraft.core.Direction face(final net.minecraft.world.item.context.UseOnContext context) {
                 return PipeUpgrade.face(context);
             }
         });
         me.lilyorb.pipeme.core.PipeEvents.configure(new me.lilyorb.pipeme.core.PipeEvents.Wrench() {
-            @Override public boolean wrench(final ItemStack stack) { return me.lilyorb.pipeme.core.item.WrenchSettings.wrench(stack); }
-            @Override public boolean instant(final net.minecraft.world.entity.player.Player player, final ItemStack stack) { return me.lilyorb.pipeme.core.item.WrenchSettings.instant(player,stack); }
-            @Override public net.minecraft.world.InteractionResult configure(final net.minecraft.world.item.context.UseOnContext context) {
+            @Override
+            public boolean wrench(final ItemStack stack) {
+                return me.lilyorb.pipeme.core.item.WrenchSettings.wrench(stack);
+            }
+            @Override
+            public boolean instant(final net.minecraft.world.entity.player.Player player, final ItemStack stack) {
+                return me.lilyorb.pipeme.core.item.WrenchSettings.instant(player,stack);
+            }
+            @Override
+            public net.minecraft.world.InteractionResult configure(final net.minecraft.world.item.context.UseOnContext context) {
                 return PipeWrenchItem.configure(context);
             }
         });
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(me.lilyorb.pipeme.core.PipeEvents.class);
         me.lilyorb.pipeme.core.block.PipeBlock.configure(new me.lilyorb.pipeme.core.block.PipeBlock.Platform() {
-            @Override public PipeBlock.Variant variant(final ItemStack stack) {
+            @Override
+            public PipeBlock.Variant variant(final ItemStack stack) {
                 return stack.getItem() instanceof me.lilyorb.pipeme.core.item.TierPipeItem ? me.lilyorb.pipeme.core.item.TierPipeItem.variant(stack) : PipeBlock.Variant.FUNCTIONAL;
             }
-            @Override public ItemStack stack(final Item item, final PipeBlock.Variant variant) { return me.lilyorb.pipeme.core.item.TierPipeItem.stack(item,variant); }
-            @Override public net.minecraft.world.level.block.entity.BlockEntity endpoint(final net.minecraft.core.BlockPos position, final net.minecraft.world.level.block.state.BlockState state) {
+            @Override
+            public ItemStack stack(final Item item, final PipeBlock.Variant variant) {
+                return me.lilyorb.pipeme.core.item.TierPipeItem.stack(item,variant);
+            }
+            @Override
+            public net.minecraft.world.level.block.entity.BlockEntity endpoint(final net.minecraft.core.BlockPos position, final net.minecraft.world.level.block.state.BlockState state) {
                 return new me.lilyorb.pipeme.core.network.ConduitEntity(position,state);
             }
-            @Override public net.minecraft.world.level.block.entity.BlockEntity wirelessEntity(final net.minecraft.core.BlockPos position, final net.minecraft.world.level.block.state.BlockState state) {
+            @Override
+            public net.minecraft.world.level.block.entity.BlockEntity wirelessEntity(final net.minecraft.core.BlockPos position, final net.minecraft.world.level.block.state.BlockState state) {
                 return new WirelessPipeEntity(position,state);
             }
-            @Override public boolean passThrough(final ItemStack stack) {
+            @Override
+            public boolean passThrough(final ItemStack stack) {
                 return me.lilyorb.pipeme.core.item.WrenchSettings.wrench(stack) || stack.getItem() instanceof PipeUpgrade;
             }
-            @Override public boolean openSettings(final net.minecraft.server.level.ServerPlayer viewer, final net.minecraft.core.BlockPos position, final int face) {
+            @Override
+            public boolean openSettings(final net.minecraft.server.level.ServerPlayer viewer, final net.minecraft.core.BlockPos position, final int face) {
                 return me.lilyorb.pipeme.core.menu.PipeSettingsMenu.open(viewer,position,face);
             }
         });
         me.lilyorb.pipeme.core.network.PipeManager.configure(platform);
         me.lilyorb.pipeme.core.network.PipeSavedData.configure(new me.lilyorb.pipeme.core.network.PipeSavedData.Codec() {
-            @Override public me.lilyorb.pipeme.core.transport.ResourceKind[] kinds() { return platform.kinds(); }
-            @Override public me.lilyorb.pipeme.core.transport.ResourceKind sharedKind() { return platform.sharedKind(); }
-            @Override public me.lilyorb.pipeme.core.transport.ResourceAdapter adapter(final me.lilyorb.pipeme.core.transport.ResourceKind kind) { return platform.adapter(kind); }
-            @Override public int tier(final int id) { return platform.rate(id).ordinal(); }
-            @Override public int upgradeTier(final ItemStack stack) {
+            @Override
+            public me.lilyorb.pipeme.core.transport.ResourceKind[] kinds() {
+                return platform.kinds();
+            }
+            @Override
+            public me.lilyorb.pipeme.core.transport.ResourceKind sharedKind() {
+                return platform.sharedKind();
+            }
+            @Override
+            public me.lilyorb.pipeme.core.transport.ResourceAdapter adapter(final me.lilyorb.pipeme.core.transport.ResourceKind kind) {
+                return platform.adapter(kind);
+            }
+            @Override
+            public int tier(final int id) {
+                return platform.rate(id).ordinal();
+            }
+            @Override
+            public int upgradeTier(final ItemStack stack) {
                 return stack.getItem() instanceof final PipeUpgrade upgrade ? upgrade.tier().ordinal() : -1;
             }
         });
         me.lilyorb.pipeme.core.network.PipeRuntime.configure(me.lilyorb.pipeme.core.network.PipeManager::get,
                 new me.lilyorb.pipeme.core.network.PipeRuntime.RoutingSettings() {
-                    @Override public int visualMicros() { return PipeConfig.VISUAL_MICROS.get(); }
-                    @Override public int startupMicros() { return PipeConfig.VISUAL_STARTUP_MICROS.get(); }
-                    @Override public int visualSteps() { return PipeConfig.VISUAL_STEPS.get(); }
-                    @Override public boolean diagnostics() { return PipeConfig.DIAGNOSTICS.get(); }
+                    @Override
+                    public int visualMicros() {
+                        return PipeConfig.VISUAL_MICROS.get();
+                    }
+                    @Override
+                    public int startupMicros() {
+                        return PipeConfig.VISUAL_STARTUP_MICROS.get();
+                    }
+                    @Override
+                    public int visualSteps() {
+                        return PipeConfig.VISUAL_STEPS.get();
+                    }
+                    @Override
+                    public boolean diagnostics() {
+                        return PipeConfig.DIAGNOSTICS.get();
+                    }
                 });
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);

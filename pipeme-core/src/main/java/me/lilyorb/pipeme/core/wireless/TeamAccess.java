@@ -12,12 +12,15 @@ public final class TeamAccess {
         void register();
     }
     private static Teams teams;
-    private TeamAccess() { }
+    private TeamAccess() {
+    }
     public static void configure(final Teams provider) {
         if (teams != null) throw new IllegalStateException("Team access already configured");
         teams = java.util.Objects.requireNonNull(provider);
     }
-    public static boolean installed() { return teams != null; }
+    public static boolean installed() {
+        return teams != null;
+    }
     public static ChannelKey.Scope privateScope(final ServerPlayer player) {
         if (!installed()) return new ChannelKey.Scope(ChannelKey.Kind.PLAYER, player.getUUID());
         final UUID team = teams.team(player);
@@ -38,5 +41,7 @@ public final class TeamAccess {
         final String name = installed() ? teams.name(id) : "Unavailable team";
         return name.substring(0, Math.min(80, name.length()));
     }
-    public static void register() { if (installed()) teams.register(); }
+    public static void register() {
+        if (installed()) teams.register();
+    }
 }

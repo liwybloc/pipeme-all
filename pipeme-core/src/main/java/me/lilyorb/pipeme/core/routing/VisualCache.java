@@ -6,7 +6,8 @@ import net.minecraft.core.SectionPos;
 import java.util.Arrays;
 
 public final class VisualCache {
-    private record Section(long revision, Short2ObjectMap<int[]> states) { }
+    private record Section(long revision, Short2ObjectMap<int[]> states) {
+    }
     private final VisualStatePool pool = new VisualStatePool();
     private static final Long2ObjectMap<Section>[] EMPTY = empty();
     private volatile Long2ObjectMap<Section>[] sections = EMPTY;
@@ -14,7 +15,9 @@ public final class VisualCache {
         final Long2ObjectMap<Section>[] pages = new Long2ObjectMap[64];
         Arrays.fill(pages,Long2ObjectMaps.emptyMap()); return pages;
     }
-    private static int page(final long section) { return (int) it.unimi.dsi.fastutil.HashCommon.mix(section) & 63; }
+    private static int page(final long section) {
+        return (int) it.unimi.dsi.fastutil.HashCommon.mix(section) & 63;
+    }
     public int[] get(final long section, final short position) {
         final Section value = this.sections[page(section)].get(section); if (value == null) return VisualRouteSolver.EMPTY;
         final int[] state = value.states.get(position); return state == null ? VisualRouteSolver.EMPTY : state;
@@ -28,14 +31,19 @@ public final class VisualCache {
             final int[] state = packet.states()[i]; if (state.length == 0) states.remove(packet.positions()[i]); else states.put(packet.positions()[i],this.pool.intern(state,state.length));
         }
         boolean changed = old == null ? !states.isEmpty() : old.states.size() != states.size();
-        if (!changed && old != null) for (final var entry : states.short2ObjectEntrySet()) if (!geometry(old.states.get(entry.getShortKey()),entry.getValue())) { changed = true; break; }
+        if (!changed && old != null) for (final var entry : states.short2ObjectEntrySet()) if (!geometry(old.states.get(entry.getShortKey()),entry.getValue())) {
+          changed = true;
+          break;
+      }
         final Long2ObjectMap<Section>[] publication = this.sections.clone();
         final Long2ObjectOpenHashMap<Section> changedPage = new Long2ObjectOpenHashMap<>(publication[page]);
         changedPage.put(packet.section(),new Section(packet.revision(),Short2ObjectMaps.unmodifiable(states)));
         publication[page] = Long2ObjectMaps.unmodifiable(changedPage); this.sections = publication;
         return changed;
     }
-    private static boolean geometry(final int[] first, final int[] second) { return first != null && VisualArrow.sameGeometry(first,first.length,second,second.length); }
+    private static boolean geometry(final int[] first, final int[] second) {
+        return first != null && VisualArrow.sameGeometry(first,first.length,second,second.length);
+    }
     public synchronized void removeSection(final long section) {
         final int page = page(section);
         if (!this.sections[page].containsKey(section)) return;
@@ -47,7 +55,10 @@ public final class VisualCache {
         final Long2ObjectMap<Section>[] publication = this.sections.clone();
         for (int page = 0; page < publication.length; page++) {
             boolean found = false;
-            for (final long section : publication[page].keySet()) if (SectionPos.x(section) == chunkX && SectionPos.z(section) == chunkZ) { found = true; break; }
+            for (final long section : publication[page].keySet()) if (SectionPos.x(section) == chunkX && SectionPos.z(section) == chunkZ) {
+              found = true;
+              break;
+          }
             if (!found) continue;
             final Long2ObjectOpenHashMap<Section> changed = new Long2ObjectOpenHashMap<>(publication[page]);
             changed.keySet().removeIf(key -> SectionPos.x(key) == chunkX && SectionPos.z(key) == chunkZ);
@@ -55,6 +66,14 @@ public final class VisualCache {
         }
         this.sections = publication;
     }
-    public synchronized void clear() { if (this.sections == EMPTY) return; this.sections = EMPTY; this.pool.clear(); }
-    public int sections() { int count = 0; for (final var page : this.sections) count += page.size(); return count; }
+    public synchronized void clear() {
+        if (this.sections == EMPTY) return;
+        this.sections = EMPTY;
+        this.pool.clear();
+    }
+    public int sections() {
+        int count = 0;
+        for (final var page : this.sections) count += page.size();
+        return count;
+    }
 }

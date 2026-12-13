@@ -13,20 +13,32 @@ import net.minecraftforge.common.util.NonNullConsumer;
 final class ScalarAdapter implements ResourceAdapter {
     private final ExtendedKind kind;
     private final NativeStorage.Binding[] bindings;
-    ScalarAdapter(ExtendedKind kind,NativeStorage.Binding... bindings) { this.kind = kind; this.bindings = bindings.clone(); }
-    boolean available() { for (final var binding : bindings) if (binding.available()) return true; return false; }
-    @Override public String resourceId(Payload payload) { return "pipeme_extended:" + kind.id(); }
-    @Override public CompoundTag save(Payload payload) {
+    ScalarAdapter(ExtendedKind kind,NativeStorage.Binding... bindings) {
+      this.kind = kind;
+      this.bindings = bindings.clone();
+  }
+    boolean available() {
+        for (final var binding : bindings) if (binding.available()) return true;
+        return false;
+    }
+    @Override
+    public String resourceId(Payload payload) {
+        return "pipeme_extended:" + kind.id();
+    }
+    @Override
+    public CompoundTag save(Payload payload) {
         final CompoundTag tag = new CompoundTag();
         tag.putString("variant",(String) payload.variant()); tag.putLong("quantity",payload.amount()); return tag;
     }
-    @Override public Payload load(CompoundTag tag) {
+    @Override
+    public Payload load(CompoundTag tag) {
         final String variant = tag.getString("variant"); final long amount = tag.getLong("quantity");
         if (amount <= 0) return null;
         for (final var binding : bindings) if (binding.variant().equals(variant)) return new Payload(kind,variant,amount);
         return null;
     }
-    @Override public ResourcePort open(BlockEntity machine,Direction side,ResourceFilter filter,Runnable invalidated) {
+    @Override
+    public ResourcePort open(BlockEntity machine,Direction side,ResourceFilter filter,Runnable invalidated) {
         if (machine == null || machine.isRemoved()) return null;
         for (final var binding : bindings) {
             final NativeStorage.Access access = binding.open(machine,side);
@@ -43,23 +55,47 @@ final class ScalarAdapter implements ResourceAdapter {
             this.machine = machine; this.access = access; this.listener = ignored -> invalidated.run();
             if (access.optional() != null) access.optional().addListener(this.listener);
         }
-        @Override public boolean valid() { return !closed && !machine.isRemoved() && machine.getLevel() != null && (access.optional() == null || access.optional().isPresent()); }
-        @Override public void close() { closed = true; if (access.optional() != null) access.optional().removeListener(listener); }
-        @Override public Object identity() { return machine; }
-        @Override public Object handlerIdentity() { return access.handler(); }
-        @Override public int slots() { return 1; }
-        @Override public boolean allows(Payload resource) { return resource.type() == kind && access.variant().equals(resource.variant()); }
-        private Payload payload(long amount) { return amount > 0 ? new Payload(kind,access.variant(),amount) : null; }
-        @Override public Payload sample(int slot,long maximum) {
+        @Override
+        public boolean valid() {
+            return !closed && !machine.isRemoved() && machine.getLevel() != null && (access.optional() == null || access.optional().isPresent());
+        }
+        @Override
+        public void close() {
+            closed = true;
+            if (access.optional() != null) access.optional().removeListener(listener);
+        }
+        @Override
+        public Object identity() {
+            return machine;
+        }
+        @Override
+        public Object handlerIdentity() {
+            return access.handler();
+        }
+        @Override
+        public int slots() {
+            return 1;
+        }
+        @Override
+        public boolean allows(Payload resource) {
+            return resource.type() == kind && access.variant().equals(resource.variant());
+        }
+        private Payload payload(long amount) {
+            return amount > 0 ? new Payload(kind,access.variant(),amount) : null;
+        }
+        @Override
+        public Payload sample(int slot,long maximum) {
             return slot != 0 || !valid() ? null : payload(Math.min(maximum,access.available()));
         }
-        @Override public Payload extract(int slot,Payload resource,long maximum,boolean simulate) {
+        @Override
+        public Payload extract(int slot,Payload resource,long maximum,boolean simulate) {
             if (slot != 0 || !valid() || !allows(resource)) return null;
             final long amount = Math.min(Math.min(maximum,resource.amount()),access.available());
             if (amount <= 0) return null;
             return payload(simulate ? amount : access.remove(amount));
         }
-        @Override public long insert(Payload resource,boolean simulate) {
+        @Override
+        public long insert(Payload resource,boolean simulate) {
             if (!valid() || !allows(resource)) return 0;
             final long amount = Math.min(resource.amount(),access.room());
             return amount <= 0 ? 0 : simulate ? amount : access.add(amount);
