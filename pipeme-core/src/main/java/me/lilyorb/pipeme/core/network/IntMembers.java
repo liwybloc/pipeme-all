@@ -2,7 +2,6 @@ package me.lilyorb.pipeme.core.network;
 
 import java.util.Arrays;
 
-/** Dense membership storage whose growth never copies an entire network. */
 public final class IntMembers {
     private int[][] pages;
     private int size;

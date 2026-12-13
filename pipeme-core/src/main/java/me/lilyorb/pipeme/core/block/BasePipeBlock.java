@@ -58,7 +58,7 @@ public abstract class BasePipeBlock extends Block implements net.minecraft.world
         super(properties);
         BlockState state = this.stateDefinition.any();
         for (final EnumProperty<Connection> face : FACES) state = state.setValue(face, Connection.NONE);
-        // Missing variant in pre-v3 saved block states retains existing channel behaviour.
+
         this.registerDefaultState(state.setValue(VARIANT,Variant.FUNCTIONAL).setValue(WATERLOGGED,false));
     }
     @Override protected void createBlockStateDefinition(final StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACES); builder.add(VARIANT); builder.add(WATERLOGGED); }

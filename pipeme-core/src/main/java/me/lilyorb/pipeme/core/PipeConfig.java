@@ -23,9 +23,7 @@ public final class PipeConfig {
         VISUAL_STARTUP_MICROS = builder.defineInRange("visualStartupBudgetMicros",2000,100,50000);
         VISUAL_STEPS = builder.defineInRange("visualRoutingStepsPerTick",8192,1,1000000);
         RETRY = builder.defineInRange("maximumRetryTicks", 64, 1, 1200);
-        INFINITY = builder.comment("Allow crafting and using infinity upgrades. Disabling downgrades installed infinity upgrades to nether star speed.",
-                "The infinity recipe makes 32 upgrades from a dragon egg, three netherite blocks and a lever. Reload recipes after changing this option.")
-                .define("enableInfinityUpgrade", true);
+        INFINITY = builder.define("enableInfinityUpgrade", true);
         BUDGET_MICROS = builder.defineInRange("processingBudgetMicros", 1500, 100, 50000);
         MIGRATIONS = builder.defineInRange("memberMigrationsPerTick", 8192, 1, 1000000);
         TOPOLOGY = builder.defineInRange("topologyStepsPerTick", 8192, 1, 1000000);

@@ -1,6 +1,5 @@
 package me.lilyorb.pipeme.core.routing;
 
-
 public final class ArrowLayout {
     public interface Surface {
         void rectangle(int arrow, int color, double from, double to, double acrossFrom, double acrossTo, boolean arrowhead);
@@ -26,16 +25,16 @@ public final class ArrowLayout {
         for (final int state : states) if (VisualArrow.head(state) || (VisualArrow.arm(state) & 1) != 0) result[count++] = state;
         return java.util.Arrays.copyOf(result,count);
     }
-    /** Compact a borrowed visual-only array. Never use these projected masks for transfer policy. */
+
     public static int mergeInPlace(final int[] states, final int count) {
-        final int geometry = 0x203f0000; // arm, outward, insertion, enabled, head
-        final int union = 0x03c0ffff; // resource bits and channel bits
+        final int geometry = 0x403f0000;
+        final int union = VisualArrow.RESOURCE_BITS | 0xffff;
         int used = 0;
         for (int i = 0; i < count; i++) {
             final int arrow = states[i];
             int j = 0;
             while (j < used && (states[j] & geometry) != (arrow & geometry)) j++;
-            if (j == used) states[used++] = VisualArrow.head(arrow) ? arrow : arrow & ~(7 << 26);
+            if (j == used) states[used++] = arrow;
             else states[j] |= arrow & union;
         }
         return used;
@@ -54,18 +53,15 @@ public final class ArrowLayout {
             final int arrow = sorted[i];
             final int key = VisualArrow.arm(arrow) + (VisualArrow.head(arrow) ? 6 : 0), count = counts[key], index = cursors[key]++;
             final boolean machine = VisualArrow.head(arrow);
-            // Two shaft arrows occupy consecutive longitudinal slots, not overlapping
-            // transverse lanes. Four (or more) retain two half-width lanes per row.
+
             final int lanes = machine ? Math.min(count,2) : count <= 2 ? 1 : 2;
             final int rows = (count + lanes - 1) / lanes, row = index / lanes, lane = index % lanes;
             final double acrossFrom = lane / (double) lanes, acrossTo = (lane + 1.0) / lanes;
-            // Stagger the two arrowheads transversely, but let their separate
-            // longitudinal collar regions cover the entire shaft circumference.
+
             final double arrowLo = !machine && count == 2 ? index * .5 : acrossFrom;
             final double arrowHi = !machine && count == 2 ? (index + 1) * .5 : acrossTo;
             final int mask = VisualArrow.channels(arrow), colors = Integer.bitCount(mask);
-            // A single stripe is about one quarter of the v1 allocation (.38).
-            // Additional colors grow the collar bank until it reaches its cap.
+
             final double collarSpan = machine ? .175 : Math.min(.52,.095 * colors);
             final double collarStart = .985 - collarSpan;
             final double arrowEnd = machine || colors == 0 ? .985 : collarStart - .035;

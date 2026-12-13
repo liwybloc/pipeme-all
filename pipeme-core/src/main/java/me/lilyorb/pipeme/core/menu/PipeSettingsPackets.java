@@ -1,6 +1,6 @@
-package me.lilyorb.pipeme.menu;
+package me.lilyorb.pipeme.core.menu;
 
-import me.lilyorb.pipeme.PipeMe;
+import me.lilyorb.pipeme.core.PipeCore;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.api.distmarker.Dist;
@@ -11,7 +11,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class PipeSettingsPackets {
-    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation(PipeMe.MODID,"pipe_settings"), () -> "6", "6"::equals, "6"::equals);
+    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation(PipeCore.CONTENT_NAMESPACE,"pipe_settings"), () -> "8", "8"::equals, "8"::equals);
     public record Edit(int menu, PipeSettingsMenu.Action action, String entry, int color, boolean extracting) { }
     public record State(int menu, PipeSettingsMenu.State settings, String message) { }
     private PipeSettingsPackets() { }
@@ -31,7 +31,7 @@ public final class PipeSettingsPackets {
                 .encoder((packet,buffer) -> { buffer.writeVarInt(packet.menu); packet.settings.write(buffer); buffer.writeUtf(packet.message,256); })
                 .decoder(buffer -> new State(buffer.readVarInt(),PipeSettingsMenu.State.read(buffer),buffer.readUtf(256)))
                 .consumerMainThread((packet,context) -> {
-                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> me.lilyorb.pipeme.client.PipeSettingsClient.update(packet));
+                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> me.lilyorb.pipeme.core.client.PipeSettingsClient.update(packet));
                     context.get().setPacketHandled(true);
                 }).add();
     }

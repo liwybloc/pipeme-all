@@ -28,8 +28,8 @@ public enum PipeTier implements me.lilyorb.pipeme.core.transport.PipeRate {
     public int interval(final me.lilyorb.pipeme.core.transport.ResourceKind kind) { return kind == ResourceType.ITEM ? this.interval : 1; }
     public boolean infinite() { return this == INFINITY; }
     public long amount(final me.lilyorb.pipeme.core.transport.ResourceKind kind) {
-        final ResourceType type = (ResourceType) kind;
         if (this.infinite()) return Long.MAX_VALUE;
+        if (!(kind instanceof ResourceType type)) return me.lilyorb.pipeme.core.transport.ResourceExtensions.amount(kind,this.ordinal());
         return switch (type) {
             case ITEM -> this.items;
             case FLUID -> 64L << (this.ordinal() * 2);

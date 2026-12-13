@@ -14,12 +14,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 
 public final class PipeCoreIcons {
-    private static final ResourceLocation[] TEXTURES = {
-            new ResourceLocation("pipeme","block/core_item"),
-            new ResourceLocation("pipeme","block/core_energy"),
-            new ResourceLocation("pipeme","block/core_fluid"),
-            new ResourceLocation("pipeme","block/core_gas")
-    };
     private static final LinkedHashMap<Integer,List<BakedQuad>> CACHE = new LinkedHashMap<>(32,.75f,true);
     private PipeCoreIcons() { }
 
@@ -32,19 +26,25 @@ public final class PipeCoreIcons {
     }
 
     public static List<BakedQuad> geometry(final BlockState state, final int[] arrows) {
-        final int resources = resources(arrows);
+        int resources = resources(arrows);
+        final var platform = me.lilyorb.pipeme.core.network.PipeManager.platform();
+        if (platform == null) return List.of();
+        final var kinds = platform.kinds();
+        int iconMask = 0;
+        for (final var kind : kinds) if (kind.icon() != null) iconMask |= 1 << kind.ordinal();
+        resources &= iconMask;
         if (resources == 0 || state == null) return List.of();
         int faces = 0;
         for (int face = 0; face < 6; face++) if (state.getValue(PipeBlock.FACES[face]) == PipeBlock.Connection.NONE) faces |= 1 << face;
         if (faces == 0) return List.of();
         final boolean wireless = state.getBlock() instanceof WirelessPipeBlock;
-        final int key = resources | faces << 4 | (wireless ? 1 << 10 : 0);
+        final int key = resources | faces << 8 | (wireless ? 1 << 14 : 0);
         synchronized (CACHE) {
             final List<BakedQuad> cached = CACHE.get(key);
             if (cached != null) return cached;
             final var atlas = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
-            final TextureAtlasSprite[] sprites = new TextureAtlasSprite[4];
-            for (int type = 0; type < 4; type++) if ((resources & 1 << type) != 0) sprites[type] = atlas.apply(TEXTURES[type]);
+            final TextureAtlasSprite[] sprites = new TextureAtlasSprite[8];
+            for (final var kind : kinds) if ((resources & 1 << kind.ordinal()) != 0) sprites[kind.ordinal()] = atlas.apply(new ResourceLocation(kind.icon()));
             final List<BakedQuad> result = bake(resources,faces,wireless,sprites);
             if (CACHE.size() >= 256) CACHE.remove(CACHE.keySet().iterator().next());
             CACHE.put(key,result);

@@ -22,7 +22,6 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 
-
 public final class ForgeAdapters {
     private ForgeAdapters() { }
 
@@ -81,7 +80,7 @@ public final class ForgeAdapters {
                     if (!(resource.variant() instanceof final ItemStack variant)) return 0;
                     ItemStack remaining = variant.copyWithCount(limit(resource.amount()));
                     final int requested = remaining.getCount();
-                    // The transfer engine bounds candidate ports; each port also bounds slot work.
+
                     final int slots = this.handler.getSlots();
                     int scanned = 0;
                     for (; scanned < Math.min(slots, 64) && !remaining.isEmpty(); scanned++) {

@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = BlockEntity.class, remap = false)
 public abstract class BlockEntityMixin {
-    // Both names are explicit because this hook must also work in the cached official-mapped runtime.
+
     @Group(name = "changed", min = 1, max = 1)
     @Inject(method = "setChanged()V", at = @At("RETURN"), require = 0, remap = false)
     private void pipeMe$changedDevelopment(final CallbackInfo callback) { PipeManager.storageChanged(this); }

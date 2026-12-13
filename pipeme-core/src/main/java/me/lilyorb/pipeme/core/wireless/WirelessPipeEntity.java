@@ -1,4 +1,4 @@
-package me.lilyorb.pipeme.wireless;
+package me.lilyorb.pipeme.core.wireless;
 
 import me.lilyorb.pipeme.core.wireless.TeamAccess;
 import me.lilyorb.pipeme.core.wireless.ChannelKey;
@@ -7,11 +7,11 @@ import me.lilyorb.pipeme.core.wireless.WirelessFabric;
 import me.lilyorb.pipeme.core.routing.VisualRouting;
 
 import me.lilyorb.pipeme.core.PipeConfig;
-import me.lilyorb.pipeme.PipeMe;
+import me.lilyorb.pipeme.core.CoreContent;
 import me.lilyorb.pipeme.core.block.PipeBlock;
 import me.lilyorb.pipeme.core.item.PipeUpgrade;
 import me.lilyorb.pipeme.core.network.PipeManager;
-import me.lilyorb.pipeme.transport.PipeTier;
+import me.lilyorb.pipeme.core.transport.PipeRate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraft.world.item.ItemStack;
 
-public final class WirelessPipeEntity extends me.lilyorb.pipeme.interop.ConduitEntity implements MenuProvider, me.lilyorb.pipeme.core.wireless.WirelessBridge, me.lilyorb.pipeme.core.wireless.WirelessMenuAccess, me.lilyorb.pipeme.core.network.PipeWirelessAccess {
+public final class WirelessPipeEntity extends me.lilyorb.pipeme.core.network.ConduitEntity implements MenuProvider, me.lilyorb.pipeme.core.wireless.WirelessBridge, me.lilyorb.pipeme.core.wireless.WirelessMenuAccess, me.lilyorb.pipeme.core.network.PipeWirelessAccess {
     private final me.lilyorb.pipeme.core.wireless.WirelessChannelState channelState = new me.lilyorb.pipeme.core.wireless.WirelessChannelState(this::changed);
     private final ItemStackHandler upgrade = new ItemStackHandler(1) {
         @Override public int getSlotLimit(final int slot) { return 1; }
@@ -37,13 +37,13 @@ public final class WirelessPipeEntity extends me.lilyorb.pipeme.interop.ConduitE
         @Override protected void onContentsChanged(final int slot) { changed(); }
     };
 
-    public WirelessPipeEntity(final BlockPos position, final BlockState state) { super(PipeMe.WIRELESS_ENTITY.get(), position, state); }
+    public WirelessPipeEntity(final BlockPos position, final BlockState state) { super(CoreContent.WIRELESS_ENTITY.get(), position, state); }
     @Override public BlockEntity blockEntity() { return this; }
     public ItemStackHandler upgrade() { return this.upgrade; }
     @Override public ItemStackHandler upgradeInventory() { return this.upgrade; }
-    public PipeTier tier() {
-        if (this.getBlockState().getBlock() instanceof final me.lilyorb.pipeme.core.block.PipeBlock pipe && pipe.universal()) return ((PipeTier) pipe.tier()).enabled(PipeConfig.INFINITY.get());
-        return this.upgrade.getStackInSlot(0).getItem() instanceof final PipeUpgrade item ? (PipeTier) item.tier().enabled(PipeConfig.INFINITY.get()) : PipeTier.NONE;
+    public PipeRate tier() {
+        if (this.getBlockState().getBlock() instanceof final me.lilyorb.pipeme.core.block.PipeBlock pipe && pipe.universal()) return pipe.tier().enabled(PipeConfig.INFINITY.get());
+        return this.upgrade.getStackInSlot(0).getItem() instanceof final PipeUpgrade item ? item.tier().enabled(PipeConfig.INFINITY.get()) : PipeManager.platform().rate(0);
     }
     @Override public boolean routeActive() { return this.channelState.routeActive(); }
     @Override public String key() { return this.channelState.key(); }

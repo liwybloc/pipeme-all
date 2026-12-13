@@ -71,10 +71,16 @@ public final class RoutingChannels {
         }
         return result;
     }
-    public static long resource(final int mask, final ResourceKind type) { return (mask & 0xffffL) << (type.ordinal() * 16); }
-    public static long resources(final int mask, final int resources) {
+    public static long resource(final int mask, final ResourceKind type) { return resource(mask,type,0); }
+    public static long resource(final int mask, final ResourceKind type, final int bank) {
+        final int lane = type.ordinal() - bank * 4;
+        if (lane < 0 || lane >= 4) return 0;
+        return (mask & 0xffffL) << (lane * 16);
+    }
+    public static long resources(final int mask, final int resources) { return resources(mask,resources,0); }
+    public static long resources(final int mask, final int resources, final int bank) {
         long result = 0;
-        for (int type = 0; type < 4; type++) if ((resources & 1 << type) != 0) result |= (mask & 0xffffL) << (type * 16);
+        for (int lane = 0; lane < 4; lane++) if ((resources & 1 << (lane + bank * 4)) != 0) result |= (mask & 0xffffL) << (lane * 16);
         return result;
     }
     public Map<String,Integer> rules(final boolean extracting) { return java.util.Collections.unmodifiableMap(extracting ? this.extractionRules : this.insertionRules); }
@@ -132,7 +138,7 @@ public final class RoutingChannels {
         for (Tag raw : tag.getList("profiles",Tag.TAG_COMPOUND)) {
             CompoundTag value = (CompoundTag)raw; int index = value.getByte("index");
             if (index < 0 || index >= 32) continue;
-            Profile profile = result.editProfile(index < 16,index & 15,value.getByte("resources") & 15,
+            Profile profile = result.editProfile(index < 16,index & 15,value.getByte("resources") & 255,
                     ResourceFilter.load(value.getCompound("filter")),TransferMode.fromId(value.getByte("mode")));
             profile.legacyRules = value.getBoolean("legacyRules");
         }

@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 
-/** Loaded-world integration supplied by the mod that owns the pipe blocks and endpoint policies. */
 public interface PipeNetworkAccess {
     ServerLevel level();
     PipeGraph visualGraph();

@@ -1,6 +1,7 @@
 package me.lilyorb.pipeme.interop;
 
 import mekanism.api.Action;
+import me.lilyorb.pipeme.core.network.ConduitBuffer;
 import mekanism.api.chemical.gas.GasStack;
 import mekanism.api.chemical.gas.IGasHandler;
 import me.lilyorb.pipeme.network.ResourceType;

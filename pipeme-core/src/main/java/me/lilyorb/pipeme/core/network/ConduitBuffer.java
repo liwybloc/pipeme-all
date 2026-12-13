@@ -1,9 +1,8 @@
-package me.lilyorb.pipeme.interop;
+package me.lilyorb.pipeme.core.network;
 
 import me.lilyorb.pipeme.core.network.PipeManager;
 import me.lilyorb.pipeme.core.network.PipeSavedData;
-import me.lilyorb.pipeme.network.ResourceType;
-import me.lilyorb.pipeme.transport.Adapters;
+import me.lilyorb.pipeme.core.transport.ResourceKind;
 import me.lilyorb.pipeme.core.transport.Payload;
 import me.lilyorb.pipeme.core.transport.ResourceAdapter;
 import me.lilyorb.pipeme.core.transport.ResourcePort;
@@ -15,7 +14,7 @@ public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core
     private final ServerLevel level;
     private final BlockPos position;
     private final int face;
-    private final ResourceType type;
+    private final ResourceKind type;
     private final ResourceAdapter adapter;
     private final boolean incoming;
     private Object signal = this;
@@ -24,11 +23,11 @@ public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core
     private boolean blocked;
     private boolean exporting;
 
-    public ConduitBuffer(final ConduitEntity owner, final ServerLevel level, final BlockPos position, final int face, final ResourceType type, final boolean incoming) {
+    public ConduitBuffer(final ConduitEntity owner, final ServerLevel level, final BlockPos position, final int face, final ResourceKind type, final boolean incoming) {
         this.owner = owner;
         this.incoming = incoming;
         this.level = level; this.position = position; this.face = face; this.type = type;
-        this.adapter = Adapters.get(type);
+        this.adapter = PipeManager.platform().adapter(type);
         this.saved = PipeSavedData.get(level).channel(position.asLong(),face,type,true);
         this.contents = incoming ? this.saved.bridgeInputLive : this.saved.bridgeOutputLive;
         final var stored = incoming ? this.saved.bridge : this.saved.bridgeOutput;
@@ -48,7 +47,7 @@ public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core
         if (!simulate) this.saved.bridgeChannels = channels;
         return this.insert(resource,simulate);
     }
-    public long capacity() { return this.type == ResourceType.ITEM ? 64 : this.type == ResourceType.CHEMICAL ? Long.MAX_VALUE : Integer.MAX_VALUE; }
+    public long capacity() { return PipeManager.platform().conduitCapacity(this.type); }
     public Payload contents() { return this.blocked ? null : this.contents; }
     public boolean permitsExternal(final boolean inserting) { return this.owner.allowsRole(net.minecraft.core.Direction.from3DDataValue(this.face),this.type,inserting); }
     public boolean allowsExternal(final Payload resource, final boolean inserting) { return this.valid() && PipeManager.get(this.level).conduitAllows(this.position,this.face,this.type,resource,inserting); }
@@ -71,7 +70,7 @@ public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core
         } finally { this.exporting = false; }
     }
     private void changed() {
-        // Keep authoritative payloads live; encode NBT only during the world's save.
+
         if (this.incoming) { this.saved.bridgeInputLive = this.contents; this.saved.bridge = null; }
         else { this.saved.bridgeOutputLive = this.contents; this.saved.bridgeOutput = null; }
         PipeSavedData.get(this.level).setDirty();
@@ -102,7 +101,7 @@ public final class ConduitBuffer implements ResourcePort, me.lilyorb.pipeme.core
     @Override public long insert(final Payload resource, final boolean simulate) {
         if (this.blocked || resource.amount() <= 0 || resource.type() != this.type || this.contents != null && !this.adapter.same(this.contents,resource)) return 0;
         final long stored = this.contents == null ? 0 : this.contents.amount();
-        final long capacity = this.type == ResourceType.ITEM ? Math.min(64,((net.minecraft.world.item.ItemStack) resource.variant()).getMaxStackSize()) : this.capacity();
+        final long capacity = PipeManager.platform().conduitCapacity(resource);
         final long accepted = Math.max(0,Math.min(capacity - stored,resource.amount()));
         if (accepted > 0 && !simulate) { this.contents = resource.withAmount(stored + accepted); this.changed(); }
         return accepted;

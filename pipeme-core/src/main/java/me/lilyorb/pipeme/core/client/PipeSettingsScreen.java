@@ -1,7 +1,9 @@
-package me.lilyorb.pipeme.client;
+package me.lilyorb.pipeme.core.client;
 
-import me.lilyorb.pipeme.menu.PipeSettingsMenu;
-import me.lilyorb.pipeme.menu.PipeSettingsPackets;
+import me.lilyorb.pipeme.core.menu.PipeSettingsMenu;
+import me.lilyorb.pipeme.core.network.PipeManager;
+import me.lilyorb.pipeme.core.transport.ResourceKind;
+import me.lilyorb.pipeme.core.menu.PipeSettingsPackets;
 import me.lilyorb.pipeme.core.transport.TransferMode;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -13,7 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.glfw.GLFW;
 
 public final class PipeSettingsScreen extends AbstractContainerScreen<PipeSettingsMenu> {
@@ -21,7 +22,8 @@ public final class PipeSettingsScreen extends AbstractContainerScreen<PipeSettin
     private static final ResourceLocation ROWS = new ResourceLocation("pipeme","textures/gui/filter_rows.png");
     private EditBox entry;
     private Button mode, toggle, add, remove, up, down;
-    private final Button[] resources = new Button[4];
+    private final java.util.List<ResourceKind> kinds = PipeManager.platform().displayKinds();
+    private final Button[] resources = new Button[kinds.size()];
     private final Button[] colors = new Button[16];
     private Button extraction, insertion, role, clearLegacy;
     private boolean extracting;
@@ -54,12 +56,10 @@ public final class PipeSettingsScreen extends AbstractContainerScreen<PipeSettin
         }).bounds(this.leftPos + 100,this.topPos + 103,68,20).build());
         this.up = this.addRenderableWidget(Button.builder(Component.literal("▲"),button -> this.scroll(-1)).bounds(this.leftPos + 155,this.topPos + 32,13,16).build());
         this.down = this.addRenderableWidget(Button.builder(Component.literal("▼"),button -> this.scroll(1)).bounds(this.leftPos + 155,this.topPos + 82,13,16).build());
-        final PipeSettingsMenu.Action[] actions = {PipeSettingsMenu.Action.ITEM,PipeSettingsMenu.Action.FLUID,PipeSettingsMenu.Action.ENERGY,PipeSettingsMenu.Action.CHEMICAL};
-        final String[] labels = {"I","F","E","G"};
-        for (int i = 0; i < 4; i++) {
-            final int index = i;
-            this.resources[i] = this.addRenderableWidget(Button.builder(Component.literal(labels[i]),button -> this.edit(actions[index],""))
-                    .bounds(this.leftPos + 7 + i * 23,this.topPos + 7,21,20).build());
+        for (int i = 0; i < this.kinds.size(); i++) {
+            final ResourceKind kind = this.kinds.get(i);
+            this.resources[i] = this.addRenderableWidget(Button.builder(Component.literal(kind.abbreviation()),button -> this.edit(PipeSettingsMenu.Action.RESOURCE,Integer.toString(kind.ordinal())))
+                    .bounds(this.leftPos + 7 + i * (this.kinds.size() > 4 ? 12 : 23),this.topPos + 7,this.kinds.size() > 4 ? 12 : 21,20).build());
         }
         this.extraction = this.addRenderableWidget(Button.builder(Component.literal("Extract"),button -> { this.select(this.color,true); }).bounds(this.leftPos + 7,this.topPos + 128,78,16).build());
         this.insertion = this.addRenderableWidget(Button.builder(Component.literal("Insert"),button -> { this.select(this.color,false); }).bounds(this.leftPos + 90,this.topPos + 128,78,16).build());
@@ -109,19 +109,17 @@ public final class PipeSettingsScreen extends AbstractContainerScreen<PipeSettin
             this.colors[color].active = !this.selecting;
             this.colors[color].setTooltip(Tooltip.create(Component.literal(net.minecraft.world.item.DyeColor.byId(color).getName() + (enabled ? ": ON" : ": OFF") + (selectedTab ? " - click to toggle" : " - click to select"))));
         }
-        final int[] bits = {0,2,1,3};
-        final String[] labels = {"I","F","E","G"};
-        // Normal and ephemeral pipes use general settings, not color tabs.
+
         for (final Button channel : this.colors) {
             channel.visible = state.functional();
             if (!state.functional()) channel.active = false;
         }
-        final String[] names = {"Items","Fluids","Energy","Gas"};
-        for (int i = 0; i < 4; i++) {
-            final boolean enabled = (state.resources() & 1 << bits[i]) != 0;
-            this.resources[i].setMessage(Component.literal(labels[i]).withStyle(enabled ? net.minecraft.ChatFormatting.DARK_GREEN : net.minecraft.ChatFormatting.DARK_GRAY));
-            this.resources[i].setTooltip(Tooltip.create(Component.literal((this.extracting ? "Extract " : "Insert ") + names[i] + ": " + (enabled ? "ON" : "OFF"))));
-            this.resources[i].visible = i != 3 || state.gas();
+        for (int i = 0; i < this.kinds.size(); i++) {
+            final ResourceKind kind = this.kinds.get(i);
+            final boolean enabled = (state.resources() & 1 << kind.ordinal()) != 0;
+            this.resources[i].setMessage(Component.literal(kind.abbreviation()).withStyle(enabled ? net.minecraft.ChatFormatting.DARK_GREEN : net.minecraft.ChatFormatting.DARK_GRAY));
+            this.resources[i].setTooltip(Tooltip.create(Component.literal((this.extracting ? "Extract " : "Insert ") + kind.label() + ": " + (enabled ? "ON" : "OFF"))));
+            this.resources[i].visible = (state.availableResources() & 1 << kind.ordinal()) != 0;
         }
         final TransferMode transfer = state.modesEnabled() ? state.mode() : TransferMode.ROUND_ROBIN;
         this.mode.setMessage(Component.literal(switch (transfer) { case ROUND_ROBIN -> "R"; case NEAREST -> "N"; case FURTHEST -> "F"; case RANDOM -> "?"; }));
@@ -160,25 +158,14 @@ public final class PipeSettingsScreen extends AbstractContainerScreen<PipeSettin
     }
     public Rect2i ghostArea() { return this.editing ? new Rect2i(this.leftPos + 33,this.topPos + 51,18,18) : new Rect2i(this.leftPos + 32,this.topPos + 32,122,66); }
     public void acceptGhost(final ItemStack stack) {
-        if (this.selecting || stack.isEmpty() || !this.menu.state().filtersEnabled()) return;
-        this.editing = true; this.refresh(); this.entry.setValue(ForgeRegistries.ITEMS.getKey(stack.getItem()).toString());
-    }
-    public void acceptFluidGhost(final net.minecraftforge.fluids.FluidStack stack) {
-        if (this.selecting || stack.isEmpty() || !this.menu.state().filtersEnabled()) return;
-        this.editing = true; this.refresh(); this.entry.setValue(ForgeRegistries.FLUIDS.getKey(stack.getFluid()).toString());
+        final String id = PipeManager.platform().ingredientId(stack);
+        if (id != null) this.acceptResourceGhost(id);
     }
     public void acceptResourceGhost(final String id) {
-        if (this.selecting || !this.menu.state().filtersEnabled()) return;
+        if (this.selecting || !this.menu.state().filtersEnabled() || id == null) return;
         this.editing = true; this.refresh(); this.entry.setValue(id);
     }
-    private ItemStack icon(final String id) {
-        if (id == null || id.startsWith("#")) return ItemStack.EMPTY;
-        final ResourceLocation location = ResourceLocation.tryParse(id);
-        if (location == null) return ItemStack.EMPTY;
-        if (!ForgeRegistries.ITEMS.containsKey(location)) return ForgeRegistries.FLUIDS.containsKey(location)
-                ? ForgeRegistries.FLUIDS.getValue(location).getBucket().getDefaultInstance() : ItemStack.EMPTY;
-        return ForgeRegistries.ITEMS.getValue(location).getDefaultInstance();
-    }
+    private ItemStack icon(final String id) { return id == null || id.startsWith("#") ? ItemStack.EMPTY : PipeManager.platform().resourceIcon(id); }
     @Override protected void containerTick() { this.entry.tick(); super.containerTick(); }
     @Override protected void renderBg(final GuiGraphics graphics, final float partialTick, final int mouseX, final int mouseY) {
         graphics.blit(BACKGROUND,this.leftPos,this.topPos,0,0,this.imageWidth,this.imageHeight,256,512);

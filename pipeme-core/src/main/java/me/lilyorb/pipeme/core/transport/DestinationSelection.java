@@ -2,7 +2,6 @@ package me.lilyorb.pipeme.core.transport;
 
 import java.util.function.BooleanSupplier;
 
-/** Constant-memory ordered selection; interrupted scans resume under the next processing budget. */
 public final class DestinationSelection {
     private Object revision;
     private long version;

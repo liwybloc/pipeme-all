@@ -13,7 +13,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import java.util.*;
 
-/** Server-owned wireless overlay. Published destination caches never traverse physical pipes. */
 public final class WirelessFabric {
     public record Network(PipeNetworkAccess manager, PipeGraph.Network network) { }
     private static final Map<MinecraftServer, WirelessFabric> SERVERS = new IdentityHashMap<>();
@@ -101,10 +100,10 @@ public final class WirelessFabric {
         private final List<WirelessBridge> bridges = new ArrayList<>();
         private final List<Network> networkView = Collections.unmodifiableList(this.networks);
         private final List<WirelessBridge> bridgeView = Collections.unmodifiableList(this.bridges);
-        private final Channel[] channels = new Channel[4];
+        private final Channel[] channels = new Channel[8];
         private Domain(final long stamp) {
             this.stamp = stamp;
-            for (int i = 0; i < 4; i++) this.channels[i] = new Channel(this);
+            for (int i = 0; i < 8; i++) this.channels[i] = new Channel(this);
         }
         private boolean valid() { return this.stamp == version; }
     }
@@ -208,7 +207,7 @@ public final class WirelessFabric {
                 if (receivers != null && this.destination < receivers.size()) {
                     final PipeGraph.Destination group = receivers.get(this.destination++);
                     Receiver[] channels = this.identities.get(group.identity);
-                    if (channels == null) { channels = new Receiver[4]; this.identities.put(group.identity,channels); }
+                    if (channels == null) { channels = new Receiver[8]; this.identities.put(group.identity,channels); }
                     Receiver receiver = channels[group.channel];
                     if (receiver == null) { receiver = new Receiver(); channels[group.channel] = receiver; this.domain.channels[group.channel].receivers.add(receiver); }
                     receiver.ports.add(new Access(this.current.network, group));

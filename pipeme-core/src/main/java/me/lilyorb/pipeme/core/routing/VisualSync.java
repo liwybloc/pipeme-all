@@ -60,7 +60,7 @@ public final class VisualSync {
     private VisualSync() { }
     public static void register(final ResourceLocation name, final java.util.function.Consumer<ServerLevel> onWatching) {
         if (channel != null) throw new IllegalStateException("Visual transport already registered");
-        channel = NetworkRegistry.newSimpleChannel(name,() -> "1","1"::equals,"1"::equals);
+        channel = NetworkRegistry.newSimpleChannel(name,() -> "2","2"::equals,"2"::equals);
         watching = java.util.Objects.requireNonNull(onWatching);
         channel.messageBuilder(Packet.class,0,NetworkDirection.PLAY_TO_CLIENT).encoder(VisualSync::write).decoder(VisualSync::read)
                 .consumerMainThread((packet,context) -> {

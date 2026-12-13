@@ -107,7 +107,7 @@ public final class TransferEngine {
                     if (!connected.getAsBoolean()) { provider.selection.defer(destination); break; }
                     if (simulated == null || !source.valid()) continue;
                     final long amount = Math.min(accepted, simulated.amount());
-                    // Escrow owns the result before any further external callback can run.
+
                     provider.origin = source.identity();
                     provider.originAccess = source.handlerIdentity();
                     provider.heldChannels = channels;

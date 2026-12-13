@@ -28,12 +28,12 @@ public final class PipeSavedData extends SavedData {
         codec = Objects.requireNonNull(value);
     }
     private static Codec codec() { return Objects.requireNonNull(codec,"Pipe saved data is not configured"); }
-    public static final int DEFAULT_PLACEMENT = 127;
-    public static final int OTHER_MODS = 16;
-    public static final int OTHER_CONFIGURED = 32;
+    public static final int DEFAULT_PLACEMENT = 2047;
+    public static final int OTHER_MODS = 256;
+    public static final int OTHER_CONFIGURED = 512;
     public static final class Face {
         public ResourceFilter filter = new ResourceFilter();
-        public int resources = 15;
+        public int resources = 255;
         public me.lilyorb.pipeme.core.routing.RoutingChannels routing;
         public long insertionWindow = Long.MIN_VALUE;
         public long insertionSpent;
@@ -74,24 +74,25 @@ public final class PipeSavedData extends SavedData {
 
     private final Long2IntOpenHashMap placements = new Long2IntOpenHashMap();
     private final Long2IntOpenHashMap configurations = new Long2IntOpenHashMap();
+    private final ListTag unknownPorts = new ListTag();
     private final Long2ObjectOpenHashMap<Face[]> faces = new Long2ObjectOpenHashMap<>();
 
     public static PipeSavedData get(final ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(PipeSavedData::load, PipeSavedData::new, "pipeme");
     }
     public int placement(final long pos) { return this.placements.getOrDefault(pos,DEFAULT_PLACEMENT); }
-    public int resources(final long pos) { return this.placement(pos) & 15; }
+    public int resources(final long pos) { return this.placement(pos) & 255; }
     public boolean conduitsAllowed(final long pos) { return (this.placement(pos) & OTHER_MODS) != 0; }
     public boolean strictResources(final long pos) { return (this.placement(pos) & OTHER_CONFIGURED) == 0; }
     public void placement(final long pos, final int settings) {
         this.placements.put(pos,settings & DEFAULT_PLACEMENT);
         final Face[] faces = this.faces.get(pos);
-        if (faces != null) for (final Face face : faces) if (face != null) face.resources = settings & 15;
+        if (faces != null) for (final Face face : faces) if (face != null) face.resources = settings & 255;
         this.setDirty();
     }
     public boolean expandResources(final long pos, final int resources) {
         if (!this.placements.containsKey(pos)) return false;
-        final int previous = this.placement(pos), expanded = previous | (resources & 15);
+        final int previous = this.placement(pos), expanded = previous | (resources & 255);
         if (expanded == previous) return false;
         this.placements.put(pos,expanded); this.setDirty(); return true;
     }
@@ -164,14 +165,14 @@ public final class PipeSavedData extends SavedData {
 
     @Override
     public CompoundTag save(final CompoundTag tag) {
-        tag.putInt("version", 6);
+        tag.putInt("version", 7);
         final long[] placementPositions = new long[this.placements.size()];
-        final byte[] placementSettings = new byte[placementPositions.length];
+        final int[] placementSettings = new int[placementPositions.length];
         int placement = 0;
         for (final var entry : this.placements.long2IntEntrySet()) {
-            placementPositions[placement] = entry.getLongKey(); placementSettings[placement++] = (byte) entry.getIntValue();
+            placementPositions[placement] = entry.getLongKey(); placementSettings[placement++] = entry.getIntValue();
         }
-        tag.putLongArray("placementPositions",placementPositions); tag.putByteArray("placementSettings",placementSettings);
+        tag.putLongArray("placementPositions",placementPositions); tag.putIntArray("placementSettings",placementSettings);
         final ListTag configurations = new ListTag();
         for (final var entry : this.configurations.long2IntEntrySet()) {
             final CompoundTag value = new CompoundTag();
@@ -216,6 +217,7 @@ public final class PipeSavedData extends SavedData {
                 faces.add(value);
             }
         }
+        for (final Tag unknown : this.unknownPorts) faces.add(unknown.copy());
         tag.put("ports", faces);
         return tag;
     }
@@ -224,10 +226,12 @@ public final class PipeSavedData extends SavedData {
         final PipeSavedData data = new PipeSavedData();
         for (final Tag raw : tag.getList("pipeSettings",Tag.TAG_COMPOUND)) {
             final CompoundTag value = (CompoundTag) raw;
-            data.placements.put(value.getLong("position"),value.getInt("settings") & DEFAULT_PLACEMENT);
+            data.placements.put(value.getLong("position"),me.lilyorb.pipeme.core.item.WrenchState.migrate(value.getInt("settings")));
         }
         final long[] positions = tag.getLongArray("placementPositions");
-        final byte[] settings = tag.getByteArray("placementSettings");
+        final int[] settings;
+        if (tag.getInt("version") >= 7) settings = tag.getIntArray("placementSettings");
+        else { final byte[] old = tag.getByteArray("placementSettings"); settings = new int[old.length]; for (int i=0;i<old.length;i++) settings[i] = me.lilyorb.pipeme.core.item.WrenchState.migrate(old[i] & 255); }
         for (int index = 0; index < positions.length; index++) data.placements.put(positions[index],index < settings.length ? settings[index] & DEFAULT_PLACEMENT : 0);
         for (final Tag raw : tag.getList("configurations", Tag.TAG_COMPOUND)) {
             final CompoundTag value = (CompoundTag) raw;
@@ -240,14 +244,14 @@ public final class PipeSavedData extends SavedData {
             final int direction = value.getByte("direction");
             if (direction < 0 || direction >= 6) continue;
             final int channel = value.getByte("channel");
-            if (channel < 0 || channel >= 4) continue;
+            if (channel < 0 || channel >= codec().kinds().length) { data.unknownPorts.add(value.copy()); continue; }
             final Face face = data.channel(value.getLong("position"), direction, codec().kinds()[channel], true);
             face.conduitWindow = value.contains("conduitWindow") ? value.getLong("conduitWindow") : Long.MIN_VALUE;
             face.conduitSpent = Math.max(0,value.getLong("conduitSpent"));
             face.bridgeChannels = value.contains("bridgeChannels") ? value.getInt("bridgeChannels") & 65535 : 65535;
             if (value.contains("bridgeOutput",Tag.TAG_COMPOUND)) face.bridgeOutput = value.getCompound("bridgeOutput").copy();
             if (value.contains("bridge",Tag.TAG_COMPOUND)) face.bridge = value.getCompound("bridge").copy();
-            face.resources = value.contains("resources") ? value.getByte("resources") & 15 : 15;
+            face.resources = value.contains("resources") ? value.getByte("resources") & 255 : 15;
             face.filter = ResourceFilter.load(value.getCompound("filter"));
             if (channel == 0 && value.contains("routing",Tag.TAG_COMPOUND)) face.routing = me.lilyorb.pipeme.core.routing.RoutingChannels.load(value.getCompound("routing"));
             face.insertionWindow = value.contains("insertionWindow") ? value.getLong("insertionWindow") : Long.MIN_VALUE;

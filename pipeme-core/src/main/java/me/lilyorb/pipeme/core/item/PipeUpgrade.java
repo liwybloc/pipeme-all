@@ -29,7 +29,7 @@ public final class PipeUpgrade extends Item {
         if (effective != tier) tooltip.add(Component.translatable("message.pipeme.infinity_disabled").withStyle(net.minecraft.ChatFormatting.RED));
         for (final ResourceKind type : kinds.get()) {
             if (!available.test(type)) continue;
-            final String id = type.toString().toLowerCase(java.util.Locale.ROOT);
+            final String id = type.id();
             final Component label = Component.translatable("tooltip.pipeme.resource." + id);
             if (effective.infinite()) {
                 tooltip.add(Component.translatable("tooltip.pipeme.rate_unlimited",label).withStyle(net.minecraft.ChatFormatting.GRAY));

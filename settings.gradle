@@ -13,4 +13,4 @@ plugins {
 }
 
 rootProject.name = 'pipe-me'
-include 'pipeme-core', 'pipeme'
+include 'pipeme-core', 'pipeme', 'pipeme-extended'

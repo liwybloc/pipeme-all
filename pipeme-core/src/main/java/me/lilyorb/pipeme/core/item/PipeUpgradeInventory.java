@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.items.IItemHandlerModifiable;
 
-/** A live view of the installed upgrade, shared by menus and direct interaction. */
 public final class PipeUpgradeInventory implements IItemHandlerModifiable {
     private final ServerLevel level;
     private final BlockPos position;

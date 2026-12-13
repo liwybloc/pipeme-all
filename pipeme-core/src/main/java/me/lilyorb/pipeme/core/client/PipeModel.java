@@ -17,7 +17,6 @@ import net.minecraftforge.client.model.data.ModelData;
 import net.minecraftforge.client.model.data.ModelProperty;
 import java.util.*;
 
-/** Resource-neutral baked routing overlay. Implementations provide model data and optional core icons. */
 public abstract class PipeModel extends BakedModelWrapper<BakedModel> {
     protected static final ModelProperty<int[]> ARROWS = new ModelProperty<>();
     public static final int TINT_BASE = 100;
@@ -111,8 +110,7 @@ public abstract class PipeModel extends BakedModelWrapper<BakedModel> {
                 final double gap = head ? 0 : Math.min((to - from) * .13,.0015);
                 double lo = acrossFrom, hi = acrossTo;
                 if (wide && head) {
-                    // A square arrow texture on an 11x3 head must not be stretched
-                    // to the 12-unit width. Center it in its lane instead.
+
                     final double center = (lo + hi) * .5;
                     final double half = Math.min((hi - lo) * .5,3 * (to - from) / (2 * width));
                     lo = center - half; hi = center + half;
@@ -137,8 +135,7 @@ public abstract class PipeModel extends BakedModelWrapper<BakedModel> {
         emitQuad(output,sprite,points,normal,sign,rgb,tint,
                 new double[]{0,16,16,0},new double[]{head && VisualArrow.outward(state) ? 16 : 0,head && VisualArrow.outward(state) ? 16 : 0,head && VisualArrow.outward(state) ? 0 : 16,head && VisualArrow.outward(state) ? 0 : 16});
     }
-    // Head shoulder is perpendicular to the connection axis, toward the pipe center.
-    // Render square rings clipped to the arrow's transverse lane, never over the neck.
+
     private static void shoulder(final List<BakedQuad> output, final TextureAtlasSprite sprite, final int axis, final int arm,
                                  final double acrossFrom, final double acrossTo, final int state, final int color,
                                  final int rgb, final int tint, final boolean first, final boolean runtime) {

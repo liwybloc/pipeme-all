@@ -3,7 +3,6 @@ package me.lilyorb.pipeme.core.routing;
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import java.util.Arrays;
 
-/** Bounded canonical packed states, never complete baked models or color-combination tables. */
 public final class VisualStatePool {
     private final Int2ObjectLinkedOpenHashMap<int[]> states = new Int2ObjectLinkedOpenHashMap<>();
     private int integers;

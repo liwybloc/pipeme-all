@@ -32,8 +32,8 @@ public final class PipeGraph {
         public final int id;
         public final ResourceKind type;
         public final int tier;
-        public final ObjectArrayList<Destination>[] channelReceivers = new ObjectArrayList[4];
-        public final IdentityHashMap<Object, Destination>[] channelIdentities = new IdentityHashMap[4];
+        public final ObjectArrayList<Destination>[] channelReceivers = new ObjectArrayList[8];
+        public final IdentityHashMap<Object, Destination>[] channelIdentities = new IdentityHashMap[8];
         public final IntMembers members = new IntMembers();
         public final IntArrayList providers = new IntArrayList();
         public final IntArrayList destinations = new IntArrayList();
@@ -66,7 +66,7 @@ public final class PipeGraph {
         private final int[] adjacency = new int[1024 * 6];
         private final int[] visits = new int[1024];
         private final byte[] owners = new byte[1024];
-        private final byte[] types = new byte[1024];
+        private final short[] types = new short[1024];
         private final byte[] tiers = new byte[1024];
         private Page() { Arrays.fill(this.adjacency, -1); }
     }
@@ -87,7 +87,7 @@ public final class PipeGraph {
     private interface Work { boolean step(); default boolean migration() { return false; } }
 
     public PipeGraph(final Listener listener, final ResourceKind... types) {
-        if (types.length == 0 || types.length > 4) throw new IllegalArgumentException("The packed graph supports one to four lanes");
+        if (types.length == 0 || types.length > 8) throw new IllegalArgumentException("The packed graph supports one to eight lanes");
         this.types = types.clone();
         for (int index = 0; index < types.length; index++) {
             if (types[index] == null || types[index].ordinal() != index) throw new IllegalArgumentException("Lane IDs must be dense and stable");
@@ -109,10 +109,10 @@ public final class PipeGraph {
     }
     public int neighbor(final int pipe, final int face) { return this.pages[pipe >>> 10].adjacency[(pipe & 1023) * 6 + face]; }
     public Network network(final int pipe) { return this.networks.get(this.pages[pipe >>> 10].networkIds[pipe & 1023]); }
-    public ResourceKind type(final int pipe) { return this.types[this.pages[pipe >>> 10].types[pipe & 1023] & 3]; }
-    public boolean wireless(final int pipe) { return (this.pages[pipe >>> 10].types[pipe & 1023] & 128) != 0; }
-    public int resources(final int pipe) { return this.pages[pipe >>> 10].types[pipe & 1023] >>> 2 & 15; }
-    public boolean strictResources(final int pipe) { return (this.pages[pipe >>> 10].types[pipe & 1023] & 64) != 0; }
+    public ResourceKind type(final int pipe) { return this.types[this.pages[pipe >>> 10].types[pipe & 1023] & 7]; }
+    public boolean wireless(final int pipe) { return (this.pages[pipe >>> 10].types[pipe & 1023] & 4096) != 0; }
+    public int resources(final int pipe) { return this.pages[pipe >>> 10].types[pipe & 1023] >>> 3 & 255; }
+    public boolean strictResources(final int pipe) { return (this.pages[pipe >>> 10].types[pipe & 1023] & 2048) != 0; }
     private boolean compatible(final int first, final int second) {
         return this.tier(first) == this.tier(second) && this.type(first) == this.type(second) && !(this.wireless(first) && this.wireless(second))
                 && (this.resources(first) & this.resources(second)) != 0
@@ -121,7 +121,7 @@ public final class PipeGraph {
     public int tier(final int pipe) { return this.pages[pipe >>> 10].tiers[pipe & 1023]; }
     public Collection<Network> networks() { return this.networks.values(); }
     public boolean pending() { return this.work != null; }
-    public long estimatedArrayBytes() { return (long) this.pageCount * 1024 * (8 + 4 * 4 + 6 * 4 + 3); }
+    public long estimatedArrayBytes() { return (long) this.pageCount * 1024 * (8 + 4 * 4 + 6 * 4 + 4); }
 
     public long estimatedStorageBytes() {
         long bytes = this.estimatedArrayBytes() + this.free.allocatedBytes();
@@ -188,16 +188,16 @@ public final class PipeGraph {
         return this.add(pos,type,configuration,tier,false);
     }
     public int add(final long pos, final ResourceKind type, final int configuration, final int tier, final boolean wireless) {
-        return this.add(pos,type,configuration,tier,wireless,tier == 0 ? 1 << type.ordinal() : 15,false);
+        return this.add(pos,type,configuration,tier,wireless,tier == 0 ? 1 << type.ordinal() : (1 << this.types.length) - 1,false);
     }
     public int add(final long pos, final ResourceKind type, final int configuration, final int tier, final boolean wireless, final int resources, final boolean strict) {
         if (type == null || type.ordinal() < 0 || type.ordinal() >= this.types.length || this.types[type.ordinal()] != type) throw new IllegalArgumentException("Unregistered graph lane");
-        if ((resources & ~15) != 0) throw new IllegalArgumentException("Invalid pipe resource mask");
+        if ((resources & ~255) != 0) throw new IllegalArgumentException("Invalid pipe resource mask");
         this.requireClean();
         if (this.lookup.containsKey(pos)) return this.lookup.get(pos);
         final int pipe = this.allocate();
         this.pages[pipe >>> 10].positions[pipe & 1023] = pos;
-        this.pages[pipe >>> 10].types[pipe & 1023] = (byte) (type.ordinal() | resources << 2 | (strict ? 64 : 0) | (wireless ? 128 : 0));
+        this.pages[pipe >>> 10].types[pipe & 1023] = (short) (type.ordinal() | resources << 3 | (strict ? 2048 : 0) | (wireless ? 4096 : 0));
         this.pages[pipe >>> 10].tiers[pipe & 1023] = (byte) tier;
         this.pages[pipe >>> 10].states[pipe & 1023] = (configuration & 4095) << 18;
         this.pages[pipe >>> 10].visits[pipe & 1023] = 0;

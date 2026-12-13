@@ -24,9 +24,9 @@ public final class VisualRouting {
         private void put(final Object key, final int value) { final int index = System.identityHashCode(key) & 31; if (this.shards[index] == null) this.shards[index] = new Reference2IntOpenHashMap<>(); this.shards[index].put(key,value); }
     }
     public static final class Identities {
-        private final IdentityIndex[] channels = new IdentityIndex[4];
+        private final IdentityIndex[] channels = new IdentityIndex[8];
         private final PrimitivePages.Ints parents = new PrimitivePages.Ints();
-        public Identities() { this.parents.add(0); for (int i = 0; i < 4; i++) this.channels[i] = new IdentityIndex(); }
+        public Identities() { this.parents.add(0); for (int i = 0; i < 8; i++) this.channels[i] = new IdentityIndex(); }
         public int identity(final int resource, final Object machine, final Object handler) {
             final IdentityIndex map = this.channels[resource];
             int machineId = map.get(machine); final int handlerId = map.get(handler);
@@ -98,14 +98,14 @@ public final class VisualRouting {
             }
             if (this.job.phase == 4) {
                 quota -= this.job.solver.advance(quota + 1,deadline) - 1;
-                if (this.job.solver.done()) { this.job.phase = 5; this.job.cursor = 0; }
+                if (this.job.solver.done()) this.job.nextBank();
                 continue;
             }
             final long stepStart = PipeRuntime.settings().diagnostics() ? System.nanoTime() : 0;
             if (this.job.step()) {
                 if (PipeRuntime.settings().diagnostics()) this.peakWorkspaceBytes = Math.max(this.peakWorkspaceBytes,this.job.solver == null ? this.job.graph.bytes() : this.job.solver.estimatedBytes());
                 this.calculatedVertices += this.job.graph.size(); this.completed++;
-                
+
                 this.job = null;
             }
             if (stepStart != 0) this.maxStepNanos = Math.max(this.maxStepNanos,System.nanoTime() - stepStart);
@@ -129,6 +129,24 @@ public final class VisualRouting {
         private final Map<HubKey,Integer> hubs = new HashMap<>();
         private int phase = -1, member, position, cursor, dimensionIndex;
         private VisualRouteSolver solver;
+        private boolean secondBank;
+        private final Map<Integer,int[]> lowArrows = new HashMap<>();
+        private void publish(final int vertex, final int[] arrows, final int count) {
+            if (count > 0) { this.produced.set(this.nodeNetwork.get(vertex),1); this.members.get(this.nodeNetwork.get(vertex)).network().visualPublished = true; }
+            final int merged = ArrowLayout.mergeInPlace(arrows,count);
+            Arrays.sort(arrows,0,merged);
+            VisualSync.put(this.dimensions.get(this.graph.dimensions.get(vertex)),this.graph.positions.get(vertex),arrows,merged);
+        }
+        private void nextBank() {
+            if (this.graph.high && !this.secondBank) {
+                this.secondBank = true;
+                this.solver = new VisualRouteSolver(this.graph,(vertex,arrows,count) -> {
+                    final int[] low = this.lowArrows.remove(vertex);
+                    if (low == null) this.publish(vertex,arrows,count);
+                    else { final int[] merged = Arrays.copyOf(low,low.length + count); System.arraycopy(arrows,0,merged,low.length,count); this.publish(vertex,merged,merged.length); }
+                },1);
+            } else { this.phase = 5; this.cursor = 0; }
+        }
         private Job(final WirelessFabric.Network seed) {
             this.seed = seed;
             this.members = WirelessFabric.visualNetworks(server,seed);
@@ -188,7 +206,7 @@ public final class VisualRouting {
             }
             if (this.phase == 3) {
                 if (this.cursor < this.graph.terminalOwner.size()) { this.graph.terminalOwner.set(this.cursor,this.identities.root(this.graph.terminalOwner.get(this.cursor))); this.cursor++; return false; }
-                this.solver = new VisualRouteSolver(this.graph,(vertex,arrows,count) -> { if (count > 0) { this.produced.set(this.nodeNetwork.get(vertex),1); this.members.get(this.nodeNetwork.get(vertex)).network().visualPublished = true; } final int merged = ArrowLayout.mergeInPlace(arrows,count); java.util.Arrays.sort(arrows,0,merged); VisualSync.put(this.dimensions.get(this.graph.dimensions.get(vertex)),this.graph.positions.get(vertex),arrows,merged); });
+                this.solver = new VisualRouteSolver(this.graph,(vertex,arrows,count) -> { if (this.graph.high) { if (count > 0) this.lowArrows.put(vertex,Arrays.copyOf(arrows,count)); } else this.publish(vertex,arrows,count); });
                 this.phase = 4; return false;
             }
             if (this.cursor < this.members.size()) {

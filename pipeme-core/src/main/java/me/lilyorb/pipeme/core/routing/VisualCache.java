@@ -5,7 +5,6 @@ import it.unimi.dsi.fastutil.shorts.*;
 import net.minecraft.core.SectionPos;
 import java.util.Arrays;
 
-/** Immutable section publication permits lock-free chunk compilation reads. */
 public final class VisualCache {
     private record Section(long revision, Short2ObjectMap<int[]> states) { }
     private final VisualStatePool pool = new VisualStatePool();

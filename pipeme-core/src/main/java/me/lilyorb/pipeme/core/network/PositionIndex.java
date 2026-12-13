@@ -3,7 +3,6 @@ package me.lilyorb.pipeme.core.network;
 import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 
-/** Shards bound the amount of hashing work in an individual resize. */
 final class PositionIndex {
     private final Long2IntOpenHashMap[] shards = new Long2IntOpenHashMap[256];
     private int size;

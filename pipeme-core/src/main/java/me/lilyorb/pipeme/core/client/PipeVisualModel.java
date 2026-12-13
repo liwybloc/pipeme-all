@@ -1,8 +1,8 @@
-package me.lilyorb.pipeme.client;
+package me.lilyorb.pipeme.core.client;
 
 import me.lilyorb.pipeme.core.client.VisualClient;
 import me.lilyorb.pipeme.core.client.PipeCoreIcons;
-import me.lilyorb.pipeme.PipeMe;
+import me.lilyorb.pipeme.core.PipeCore;
 import me.lilyorb.pipeme.core.block.PipeBlock;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.resources.model.BakedModel;
@@ -21,9 +21,9 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 import java.util.List;
 
-@Mod.EventBusSubscriber(modid=PipeMe.MODID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
+@Mod.EventBusSubscriber(modid=PipeCore.MODID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class PipeVisualModel extends me.lilyorb.pipeme.core.client.PipeModel {
-    private static final Materials MATERIALS = new Materials(new ResourceLocation(PipeMe.MODID,"block/routing_arrow"),new ResourceLocation(PipeMe.MODID,"block/routing_collar"),PipeCoreIcons::clear);
+    private static final Materials MATERIALS = new Materials(new ResourceLocation(PipeCore.CONTENT_NAMESPACE,"block/routing_arrow"),new ResourceLocation(PipeCore.CONTENT_NAMESPACE,"block/routing_collar"),PipeCoreIcons::clear);
     public PipeVisualModel(final BakedModel original) { super(original,MATERIALS); }
     public static void clear() { MATERIALS.clear(); }
     @SubscribeEvent public static void colors(final net.minecraftforge.client.event.RegisterColorHandlersEvent.Block event) {
@@ -35,7 +35,7 @@ public final class PipeVisualModel extends me.lilyorb.pipeme.core.client.PipeMod
             },block);
         }
     }
-    @SubscribeEvent public static void materials(final ModelEvent.RegisterAdditional event) { event.register(new ResourceLocation(PipeMe.MODID,"block/routing_materials")); }
+    @SubscribeEvent public static void materials(final ModelEvent.RegisterAdditional event) { event.register(new ResourceLocation(PipeCore.CONTENT_NAMESPACE,"block/routing_materials")); }
     @SubscribeEvent public static void bake(final ModelEvent.ModifyBakingResult event) {
         clear();
         event.getModels().replaceAll((location,model) -> {

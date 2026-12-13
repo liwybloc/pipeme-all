@@ -4,7 +4,6 @@ import net.minecraft.server.level.ServerLevel;
 import java.util.Objects;
 import java.util.function.Function;
 
-/** Explicit world lifecycle and work-budget bridge. No live world state is retained here. */
 public final class PipeRuntime {
     public interface RoutingSettings {
         int visualMicros();

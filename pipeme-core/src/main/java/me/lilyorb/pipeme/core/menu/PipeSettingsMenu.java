@@ -1,15 +1,14 @@
-package me.lilyorb.pipeme.menu;
+package me.lilyorb.pipeme.core.menu;
 
-import me.lilyorb.pipeme.PipeMe;
+import me.lilyorb.pipeme.core.PipeCore;
 import me.lilyorb.pipeme.core.block.PipeBlock;
 import me.lilyorb.pipeme.core.network.PipeManager;
 import me.lilyorb.pipeme.core.network.PipeSavedData;
 import me.lilyorb.pipeme.core.network.PipeState;
-import me.lilyorb.pipeme.network.ResourceType;
-import me.lilyorb.pipeme.transport.PipeTier;
+
 import me.lilyorb.pipeme.core.transport.ResourceFilter;
 import me.lilyorb.pipeme.core.transport.TransferMode;
-import me.lilyorb.pipeme.wireless.WirelessPipeEntity;
+import me.lilyorb.pipeme.core.wireless.WirelessMenuAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -27,30 +26,31 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.util.List;
 
 public final class PipeSettingsMenu extends AbstractContainerMenu {
-    public enum Action { MODE, TOGGLE, ADD, REMOVE, ITEM, FLUID, ENERGY, CHEMICAL, ROLE, EXTRACT_COLOR, INSERT_COLOR, EXTRACT_ALL, INSERT_ALL, EXTRACT_NONE, INSERT_NONE, ASSIGN_EXTRACT, ASSIGN_INSERT, REMOVE_EXTRACT, REMOVE_INSERT, SELECT_CHANNEL, ENABLE_CHANNEL, CLEAR_LEGACY }
-    public record State(PipeTier tier, TransferMode mode, boolean deny, boolean items, List<String> entries, int resources, boolean gas, boolean insertion, int role, int extractionChannels, int insertionChannels, java.util.Map<String,Integer> extractionRules, java.util.Map<String,Integer> insertionRules, int color, boolean extracting, boolean legacyGuard, boolean functional) {
+    public enum Action { MODE, TOGGLE, ADD, REMOVE, RESOURCE, ROLE, EXTRACT_COLOR, INSERT_COLOR, EXTRACT_ALL, INSERT_ALL, EXTRACT_NONE, INSERT_NONE, ASSIGN_EXTRACT, ASSIGN_INSERT, REMOVE_EXTRACT, REMOVE_INSERT, SELECT_CHANNEL, ENABLE_CHANNEL, CLEAR_LEGACY }
+    public record State(int tier, TransferMode mode, boolean deny, boolean items, List<String> entries, int resources, int availableResources, boolean insertion, int role, int extractionChannels, int insertionChannels, java.util.Map<String,Integer> extractionRules, java.util.Map<String,Integer> insertionRules, int color, boolean extracting, boolean legacyGuard, boolean functional) {
         public State { if (color < 0 || color >= 16) throw new IllegalArgumentException("Invalid color"); entries = List.copyOf(entries); extractionRules = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(extractionRules)); insertionRules = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(insertionRules)); }
-        public boolean modesEnabled() { return this.tier.ordinal() >= PipeTier.IRON.ordinal(); }
+        public boolean modesEnabled() { return this.tier >= PipeManager.platform().ironTier(); }
         public boolean filtersEnabled() { return this.items; }
         public void write(final FriendlyByteBuf buffer) {
-            buffer.writeEnum(this.tier); buffer.writeEnum(this.mode); buffer.writeBoolean(this.deny); buffer.writeBoolean(this.items); buffer.writeByte(this.resources); buffer.writeBoolean(this.gas); buffer.writeBoolean(this.insertion);
+            buffer.writeVarInt(this.tier); buffer.writeEnum(this.mode); buffer.writeBoolean(this.deny); buffer.writeBoolean(this.items); buffer.writeByte(this.resources); buffer.writeByte(this.availableResources); buffer.writeBoolean(this.insertion);
             buffer.writeVarInt(this.entries.size());
             for (final String entry : this.entries) buffer.writeUtf(entry,256);
             buffer.writeByte(this.role); buffer.writeShort(this.extractionChannels); buffer.writeShort(this.insertionChannels);
             writeRules(buffer,this.extractionRules); writeRules(buffer,this.insertionRules); buffer.writeByte(this.color); buffer.writeBoolean(this.extracting); buffer.writeBoolean(this.legacyGuard); buffer.writeBoolean(this.functional);
         }
         public static State read(final FriendlyByteBuf buffer) {
-            final PipeTier tier = buffer.readEnum(PipeTier.class);
+            final int tier = buffer.readVarInt();
             final TransferMode mode = buffer.readEnum(TransferMode.class);
             final boolean deny = buffer.readBoolean(), items = buffer.readBoolean();
             final int resources = buffer.readUnsignedByte();
-            final boolean gas = buffer.readBoolean(), insertion = buffer.readBoolean();
+            final int availableResources = buffer.readUnsignedByte();
+            final boolean insertion = buffer.readBoolean();
             final int count = buffer.readVarInt();
             if (count < 0 || count > ResourceFilter.LIMIT) throw new IllegalArgumentException("Invalid filter size");
             final java.util.ArrayList<String> entries = new java.util.ArrayList<>(count);
             for (int i = 0; i < count; i++) entries.add(buffer.readUtf(256));
             final int role = buffer.readUnsignedByte(); if (role > 3) throw new IllegalArgumentException("Invalid role");
-            return new State(tier,mode,deny,items,entries,resources,gas,insertion,role,buffer.readUnsignedShort(),buffer.readUnsignedShort(),readRules(buffer),readRules(buffer),buffer.readUnsignedByte(),buffer.readBoolean(),buffer.readBoolean(),buffer.readBoolean());
+            return new State(tier,mode,deny,items,entries,resources,availableResources,insertion,role,buffer.readUnsignedShort(),buffer.readUnsignedShort(),readRules(buffer),readRules(buffer),buffer.readUnsignedByte(),buffer.readBoolean(),buffer.readBoolean(),buffer.readBoolean());
         }
         private static void writeRules(final FriendlyByteBuf buffer, final java.util.Map<String,Integer> rules) {
             buffer.writeVarInt(rules.size()); for (final var entry : rules.entrySet()) { buffer.writeUtf(entry.getKey(),256); buffer.writeShort(entry.getValue()); }
@@ -78,7 +78,7 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
         this.state = this.snapshot();
     }
     private PipeSettingsMenu(final int id, final Inventory inventory, final BlockPos position, final int face, final State state) {
-        super(PipeMe.PIPE_SETTINGS_MENU.get(), id);
+        super(PipeCore.settingsMenu(), id);
         if (face < 0 || face >= 6) throw new IllegalArgumentException("Invalid pipe face");
         this.viewer = inventory.player; this.level = this.viewer.level(); this.position = position.immutable(); this.face = face; this.state = state;
         this.block = this.viewer.level().getBlockState(position).getBlock() instanceof final PipeBlock pipe ? pipe : null;
@@ -92,7 +92,7 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
         if (face < 0 || face >= 6 || !player.mayBuild() || !player.level().hasChunkAt(position)
                 || !(player.level().getBlockState(position).getBlock() instanceof PipeBlock)) return false;
         if (!isEndpoint(player.serverLevel(),position,face)) return false;
-        if (player.level().getBlockEntity(position) instanceof final WirelessPipeEntity entity && !entity.canManage(player)) return false;
+        if (player.level().getBlockEntity(position) instanceof final WirelessMenuAccess entity && !entity.canManage(player)) return false;
         final boolean insertion = (PipeSavedData.get(player.serverLevel()).configuration(position.asLong()) >>> (face * 2) & 3) == PipeState.AUTO;
         final Component title = Component.translatable(insertion ? "gui.pipeme.insertion_settings" : "gui.pipeme.provider_settings").append(" - ")
                 .append(Component.translatable("face.pipeme." + net.minecraft.core.Direction.from3DDataValue(face).getName()));
@@ -107,19 +107,19 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
         if ((configuration >>> (face * 2) & 3) == PipeState.DISCONNECTED) return false;
         final BlockPos adjacent = position.relative(net.minecraft.core.Direction.from3DDataValue(face));
         return level.hasChunkAt(adjacent) && !(level.getBlockState(adjacent).getBlock() instanceof PipeBlock)
-                && (level.getBlockEntity(adjacent) != null || me.lilyorb.pipeme.interop.ConduitTypes.any(level.getBlockState(adjacent))
+                && (level.getBlockEntity(adjacent) != null || PipeManager.platform().conduit(level.getBlockState(adjacent))
                     && PipeSavedData.get(level).conduitsAllowed(position.asLong()));
     }
     private static State snapshot(final ServerPlayer player, final BlockPos position, final int face, final int color, final boolean extracting) {
         final PipeSavedData.Face saved = PipeSavedData.get(player.serverLevel()).face(position.asLong(),face,true);
-        final PipeTier tier = (PipeTier) PipeManager.get(player.serverLevel()).tier(position,face);
+        final int tier = PipeManager.get(player.serverLevel()).tier(position,face).ordinal();
         final boolean items = player.level().getBlockState(position).getBlock() instanceof final PipeBlock pipe
-                && (pipe.universal() || pipe.resourceType() == ResourceType.ITEM && tier.ordinal() >= PipeTier.DIAMOND.ordinal());
+                && (pipe.universal() || pipe.resourceType() == PipeManager.platform().sharedKind() && tier >= PipeManager.platform().diamondTier());
         final boolean functional = PipeBlock.functional(player.level().getBlockState(position));
         final var profile = !functional || saved.routing == null ? null : saved.routing.profile(extracting,color);
         final ResourceFilter filter = profile == null ? saved.filter : profile.filter;
         return new State(tier,profile == null ? saved.mode : profile.mode,filter.deny(),items,filter.entries(),profile == null ? saved.resources : profile.resources,
-                net.minecraftforge.fml.ModList.get().isLoaded("mekanism"),
+                PipeManager.platform().availableResources(),
                 (PipeSavedData.get(player.serverLevel()).configuration(position.asLong()) >>> (face * 2) & 3) == PipeState.AUTO,
                 PipeSavedData.get(player.serverLevel()).configuration(position.asLong()) >>> (face * 2) & 3,
                 functional ? saved.extractionChannels() : 0,functional ? saved.insertionChannels() : 0,!functional || saved.routing == null ? java.util.Map.of() : saved.routing.rules(true),!functional || saved.routing == null ? java.util.Map.of() : saved.routing.rules(false),color,extracting,functional && saved.routing != null && !saved.routing.rules(extracting).isEmpty() && (profile == null || profile.legacyRules),functional);
@@ -138,7 +138,7 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
             }
             if (color != 0 || action == Action.MODE && !extracting) return false;
             switch (action) {
-                case MODE, TOGGLE, ADD, REMOVE, ITEM, FLUID, ENERGY, CHEMICAL, ROLE -> { return this.apply(player,action,entry); }
+                case MODE, TOGGLE, ADD, REMOVE, RESOURCE, ROLE -> { return this.apply(player,action,entry); }
                 default -> { return false; }
             }
         }
@@ -148,10 +148,10 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
         }
         if (action == Action.ROLE) return this.apply(player,action,entry);
         final State current = this.snapshot();
-        final int resource = switch (action) { case ITEM -> 0; case ENERGY -> 1; case FLUID -> 2; case CHEMICAL -> 3; default -> -1; };
+        final int resource = resource(action,entry);
         if (action == Action.MODE && (!current.modesEnabled() || !extracting)) return false;
         if ((action == Action.ADD || action == Action.REMOVE || action == Action.TOGGLE) && !current.filtersEnabled()) return false;
-        if (resource == 3 && !current.gas()) return false;
+        if (action == Action.RESOURCE && (resource < 0 || resource >= 8 || (current.availableResources() & 1 << resource) == 0)) return false;
         if (resource < 0 && action != Action.MODE && action != Action.ADD && action != Action.REMOVE && action != Action.TOGGLE && action != Action.ENABLE_CHANNEL && action != Action.CLEAR_LEGACY) return false;
         final PipeSavedData.Face saved = PipeSavedData.get(player.serverLevel()).face(this.position.asLong(),this.face,true);
         try {
@@ -162,7 +162,7 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
                 if (action == Action.ADD) validateResource(ResourceFilter.normalize(entry));
                 final var profile = routing.editProfile(extracting,color,saved.resources,saved.filter,saved.mode);
                 switch (action) {
-                    case ITEM, FLUID, ENERGY, CHEMICAL -> profile.resources ^= 1 << resource;
+                    case RESOURCE -> profile.resources ^= 1 << resource;
                     case MODE -> profile.mode = profile.mode.next();
                     case TOGGLE -> profile.filter.deny(!profile.filter.deny());
                     case ADD -> profile.filter.add(entry);
@@ -180,18 +180,18 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
     public boolean apply(final ServerPlayer player, final Action action, final String entry) {
         if (!this.stillValid(player)) return false;
         if (!PipeBlock.functional(player.level().getBlockState(this.position))) switch (action) {
-            case MODE, TOGGLE, ADD, REMOVE, ITEM, FLUID, ENERGY, CHEMICAL, ROLE -> { }
+            case MODE, TOGGLE, ADD, REMOVE, RESOURCE, ROLE -> { }
             default -> { return false; }
         }
         final State current = this.snapshot();
-        final int resource = switch (action) { case ITEM -> 0; case ENERGY -> 1; case FLUID -> 2; case CHEMICAL -> 3; default -> -1; };
+        final int resource = resource(action,entry);
         if (action == Action.MODE && !current.modesEnabled()) return false;
         if ((action == Action.TOGGLE || action == Action.ADD || action == Action.REMOVE) && !current.filtersEnabled()) return false;
-        if (resource == 3 && !current.gas()) return false;
+        if (action == Action.RESOURCE && (resource < 0 || resource >= 8 || (current.availableResources() & 1 << resource) == 0)) return false;
         final PipeSavedData.Face saved = PipeSavedData.get(player.serverLevel()).face(this.position.asLong(),this.face,true);
         try {
             switch (action) {
-                case ITEM, FLUID, ENERGY, CHEMICAL -> saved.resources ^= 1 << resource;
+                case RESOURCE -> saved.resources ^= 1 << resource;
                 case ROLE -> {
                     int role = current.role() == PipeState.AUTO ? PipeState.PROVIDER : current.role() == PipeState.PROVIDER ? PipeState.BOTH : PipeState.AUTO;
                     PipeManager.get(player.serverLevel()).role(this.position,this.face,role);
@@ -217,9 +217,7 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
                 case TOGGLE -> saved.filter.deny(!saved.filter.deny());
                 case ADD -> {
                     final String normalized = ResourceFilter.normalize(entry);
-                    if (!normalized.startsWith("#") && !ForgeRegistries.ITEMS.containsKey(new ResourceLocation(normalized))
-                            && !ForgeRegistries.FLUIDS.containsKey(new ResourceLocation(normalized))
-                            && !me.lilyorb.pipeme.transport.Adapters.chemicalExists(normalized)) throw new IllegalArgumentException("Unknown resource ID");
+                    validateResource(normalized);
                     saved.filter.add(normalized);
                 }
                 case REMOVE -> saved.filter.remove(entry);
@@ -233,9 +231,12 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
             return true;
         } catch (final IllegalArgumentException invalid) { this.message = invalid.getMessage(); return false; }
     }
+    private static int resource(final Action action, final String entry) {
+        if (action != Action.RESOURCE) return -1;
+        try { return Integer.parseInt(entry); } catch (NumberFormatException invalid) { return -1; }
+    }
     private static void validateResource(final String id) {
-        if (!id.equals("minecraft:energy") && !id.startsWith("#") && !ForgeRegistries.ITEMS.containsKey(new ResourceLocation(id)) && !ForgeRegistries.FLUIDS.containsKey(new ResourceLocation(id))
-                && !me.lilyorb.pipeme.transport.Adapters.chemicalExists(id)) throw new IllegalArgumentException("Unknown resource ID");
+        if (!id.startsWith("#") && !PipeManager.platform().resourceExists(id)) throw new IllegalArgumentException("Unknown resource ID");
     }
     @Override public boolean stillValid(final Player player) {
         if (this.viewer.level().isClientSide) return player == this.viewer;
@@ -243,7 +244,7 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
                 || !player.level().hasChunkAt(this.position) || player.distanceToSqr(this.position.getCenter()) > 64
                 || player.level().getBlockState(this.position).getBlock() != this.block || this.block == null
                 || !server.serverLevel().mayInteract(server,this.position)) return false;
-        if (player.level().getBlockEntity(this.position) instanceof final WirelessPipeEntity wireless && !wireless.canManage(server)) return false;
+        if (player.level().getBlockEntity(this.position) instanceof final WirelessMenuAccess wireless && !wireless.canManage(server)) return false;
         return (this.state == null || this.state.functional() == PipeBlock.functional(player.level().getBlockState(this.position)))
                 && isEndpoint(server.serverLevel(),this.position,this.face);
     }

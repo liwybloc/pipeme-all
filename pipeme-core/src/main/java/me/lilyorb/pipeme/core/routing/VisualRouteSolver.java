@@ -4,12 +4,13 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import me.lilyorb.pipeme.core.network.IntMembers;
 import java.util.Arrays;
 
-/** Iterative canonical-tree routing. Owner witnesses prevent routes caused only by alias ports. */
 public final class VisualRouteSolver {
     public interface Output { void accept(int vertex, int[] borrowedArrows, int count); }
     public static final int[] EMPTY = new int[0];
     private final VisualGraph graph;
     private final Output output;
+    private final int bank;
+    private final PrimitivePages.Longs providers, destinations;
     private final PrimitivePages.Ints parent = new PrimitivePages.Ints();
     private final PrimitivePages.Ints parentArm = new PrimitivePages.Ints();
     private final PrimitivePages.Ints child = new PrimitivePages.Ints();
@@ -35,7 +36,7 @@ public final class VisualRouteSolver {
     private final int[] active = new int[64], slots = new int[64];
     private final int[] globalP = new int[64], globalD = new int[64];
     private final int[] prefixP = new int[64], prefixD = new int[64], suffixP = new int[64], suffixD = new int[64];
-    private final int[] branches = new int[32], branchArms = new int[32];
+    private final int[] branches = new int[64], branchArms = new int[64];
     private final IntArrayList arrows = new IntArrayList();
     private int count, phase, cursor, node = -1, edge, root = -1, rootScan, childCursor, part, clearPage;
     private boolean distances;
@@ -43,7 +44,8 @@ public final class VisualRouteSolver {
     public long steps;
     public long nodes;
 
-    public VisualRouteSolver(final VisualGraph graph, final Output output) { this.graph = graph; this.output = output; Arrays.fill(this.slots,-1); this.equivalent[0] = -1L; }
+    public VisualRouteSolver(final VisualGraph graph, final Output output) { this(graph,output,0); }
+    public VisualRouteSolver(final VisualGraph graph, final Output output, final int bank) { this.graph = graph; this.output = output; this.bank = bank; this.providers = bank == 0 ? graph.providers : graph.providersHigh; this.destinations = bank == 0 ? graph.destinations : graph.destinationsHigh; Arrays.fill(this.slots,-1); this.equivalent[0] = -1L; }
     public boolean done() { return this.phase == 9; }
     public int advance(final int quota, final long deadline) {
         int work = 0;
@@ -98,10 +100,10 @@ public final class VisualRouteSolver {
         if (this.phase == 2) {
             if (this.cursor < this.graph.terminalOwner.size()) {
                 final int t = this.cursor++, id = this.graph.terminalOwner.get(t);
-                this.refine(this.graph.providers.get(t)); this.refine(this.graph.destinations.get(t));
-                long mask = this.graph.providers.get(t);
+                this.refine(this.providers.get(t)); this.refine(this.destinations.get(t));
+                long mask = this.providers.get(t);
                 while (mask != 0) { final int bit = Long.numberOfTrailingZeros(mask); mask &= mask - 1; this.globalP[bit] = owner(this.globalP[bit],id); }
-                mask = this.graph.destinations.get(t);
+                mask = this.destinations.get(t);
                 while (mask != 0) { final int bit = Long.numberOfTrailingZeros(mask); mask &= mask - 1; this.globalD[bit] = owner(this.globalD[bit],id); }
                 return;
             }
@@ -118,8 +120,8 @@ public final class VisualRouteSolver {
             final int vertex = this.compactOrder.getInt(this.cursor++);
             for (int t = this.graph.terminals.get(vertex); t != 0; t = this.graph.terminalNext.get(t - 1)) {
                 final int id = this.distances ? 1 : this.graph.terminalOwner.get(t - 1);
-                this.seed(vertex,this.graph.providers.get(t - 1),id,this.subP);
-                this.seed(vertex,this.graph.destinations.get(t - 1),id,this.subD);
+                this.seed(vertex,this.providers.get(t - 1),id,this.subP);
+                this.seed(vertex,this.destinations.get(t - 1),id,this.subD);
             }
             return;
         }
@@ -145,8 +147,8 @@ public final class VisualRouteSolver {
                 for (int t = this.graph.terminals.get(this.node); t != 0; t = this.graph.terminalNext.get(t - 1)) {
                     for (int slot = 0; slot < this.count; slot++) {
                         final long bit = 1L << this.active[slot]; final int id = this.distances ? 1 : this.graph.terminalOwner.get(t - 1);
-                        if ((this.graph.providers.get(t - 1) & bit) != 0) this.prefixP[slot] = this.merge(this.prefixP[slot],id);
-                        if ((this.graph.destinations.get(t - 1) & bit) != 0) this.prefixD[slot] = this.merge(this.prefixD[slot],id);
+                        if ((this.providers.get(t - 1) & bit) != 0) this.prefixP[slot] = this.merge(this.prefixP[slot],id);
+                        if ((this.destinations.get(t - 1) & bit) != 0) this.prefixD[slot] = this.merge(this.prefixD[slot],id);
                     }
                 }
             }
@@ -217,10 +219,10 @@ public final class VisualRouteSolver {
             if (this.cursor == this.graph.size()) { this.phase = 9; return; }
             final int vertex = this.cursor++; if (this.graph.physical.get(vertex) == 0) return;
             this.arrows.clear();
-            for (int face = 0; face < 6; face++) {
+            for (int face = 0; this.bank == 0 && face < 6; face++) {
                 final int roles = this.graph.headRoles.get(vertex * 6 + face);
-                if ((roles & 1) != 0) this.arrows.add(VisualArrow.pack(face,false,false,this.graph.headProvider.get(vertex * 6 + face),roles >>> 2 & 15,face,true));
-                if ((roles & 2) != 0) this.arrows.add(VisualArrow.pack(face,true,true,this.graph.headDestination.get(vertex * 6 + face),roles >>> 6 & 15,face,true));
+                if ((roles & 1) != 0) this.arrows.add(VisualArrow.pack(face,false,false,this.graph.headProvider.get(vertex * 6 + face),roles >>> 2 & 255,face,true));
+                if ((roles & 2) != 0) this.arrows.add(VisualArrow.pack(face,true,true,this.graph.headDestination.get(vertex * 6 + face),roles >>> 10 & 255,face,true));
             }
             final long orangeMask = this.orangeAt(vertex);
             for (int g = this.groupHead.get(vertex); g != 0; g = this.groupNext.get(g - 1)) {
@@ -228,8 +230,8 @@ public final class VisualRouteSolver {
                 for (int resource = 0; resource < 4; resource++) {
                     final int orange = (int) ((mask & orangeMask) >>> (resource * 16)) & 65535;
                     final int blue = (int) ((mask & ~orangeMask) >>> (resource * 16)) & 65535;
-                    if (orange != 0) this.addArrow(layout,orange,1 << resource,false);
-                    if (blue != 0) this.addArrow(layout,blue,1 << resource,true);
+                    if (orange != 0) this.addArrow(layout,orange,1 << (resource + this.bank * 4),false);
+                    if (blue != 0) this.addArrow(layout,blue,1 << (resource + this.bank * 4),true);
                 }
             }
             final int[] visible = this.arrows.elements();
@@ -251,7 +253,7 @@ public final class VisualRouteSolver {
             }
             final int vertex = this.node; this.node = -1;
             boolean terminal = false;
-            for (int t = this.graph.terminals.get(vertex); t != 0; t = this.graph.terminalNext.get(t - 1)) if (((this.graph.providers.get(t - 1) | this.graph.destinations.get(t - 1)) & this.activeMask) != 0) { terminal = true; break; }
+            for (int t = this.graph.terminals.get(vertex); t != 0; t = this.graph.terminalNext.get(t - 1)) if (((this.providers.get(t - 1) | this.destinations.get(t - 1)) & this.activeMask) != 0) { terminal = true; break; }
             if (terminal) this.liveCount++;
             this.live.set(vertex,this.liveCount);
             if (this.liveCount == 0) return;
@@ -336,7 +338,7 @@ public final class VisualRouteSolver {
     private int oppositeArm(final int vertex) { final int arm = this.parentArm.get(vertex); return arm < 6 ? arm ^ 1 : arm; }
     private int branch(final int branch, final int slot, final boolean provider) {
         if (branch <= Integer.MIN_VALUE / 2) {
-            final int terminal = branch - Integer.MIN_VALUE - 1; final long mask = provider ? this.graph.providers.get(terminal) : this.graph.destinations.get(terminal);
+            final int terminal = branch - Integer.MIN_VALUE - 1; final long mask = provider ? this.providers.get(terminal) : this.destinations.get(terminal);
             return (mask & 1L << this.active[slot]) == 0 ? 0 : this.graph.terminalOwner.get(terminal);
         }
         final int vertex = branch < 0 ? -branch - 1 : branch - 1;
@@ -348,10 +350,10 @@ public final class VisualRouteSolver {
     }
     private void addArrow(final int layout, final int channels, final int resources, final boolean insertion) {
         final int arrow = VisualArrow.pack(layout & 7,(layout & 8) != 0,insertion,channels,resources,layout >>> 4,false);
-        // Resource types with exactly the same local branch route share one glyph; distinct branches never merge.
+
         for (int i = 0; i < this.arrows.size(); i++) {
             final int existing = this.arrows.getInt(i);
-            if ((existing & ~(15 << 22)) == (arrow & ~(15 << 22))) { this.arrows.set(i,existing | resources << 22); return; }
+            if ((existing & ~VisualArrow.RESOURCE_BITS) == (arrow & ~VisualArrow.RESOURCE_BITS)) { this.arrows.set(i,existing | resources << VisualArrow.RESOURCE_SHIFT); return; }
         }
         this.arrows.add(arrow);
     }

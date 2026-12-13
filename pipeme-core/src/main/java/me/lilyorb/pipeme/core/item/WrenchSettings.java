@@ -5,13 +5,15 @@ import net.minecraft.world.item.ItemStack;
 
 public final class WrenchSettings {
     public static final int DEFAULT = me.lilyorb.pipeme.core.item.WrenchState.DEFAULT;
-    public static final int OTHER_MODS = 16, OTHER_CONFIGURED = 32, INSTANT = 64;
-    public enum Option {
-        ITEMS(1,"items"), FLUIDS(4,"fluids"), ENERGY(2,"energy"), GAS(8,"gas"),
-        OTHER_MODS(16,"other_mods"), OTHER_CONFIGURED(32,"other_configured"), INSTANT(64,"instant");
-        public final int flag;
-        public final String key;
-        Option(final int flag, final String key) { this.flag = flag; this.key = key; }
+    public static final int OTHER_MODS = 256, OTHER_CONFIGURED = 512, INSTANT = 1024;
+    public record Option(int flag, String key, int resourceOrdinal) { }
+    public static java.util.List<Option> options() {
+        final var options = new java.util.ArrayList<Option>();
+        for (final var kind : me.lilyorb.pipeme.core.network.PipeManager.platform().displayKinds()) options.add(new Option(1 << kind.ordinal(),kind.wrenchKey(),kind.ordinal()));
+        options.add(new Option(OTHER_MODS,"other_mods",-1));
+        options.add(new Option(OTHER_CONFIGURED,"other_configured",-1));
+        options.add(new Option(INSTANT,"instant",-1));
+        return java.util.List.copyOf(options);
     }
     private WrenchSettings() { }
     public static int read(final ItemStack stack) { return me.lilyorb.pipeme.core.item.WrenchState.read(stack); }
