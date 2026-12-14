@@ -1,39 +1,24 @@
-plugins {
-    id 'java'
-    id 'net.minecraftforge.gradle'
+buildscript {
+    repositories { maven { url = 'https://maven.neoforged.net/releases' } }
+    dependencies { classpath 'net.neoforged.gradle:userdev:7.1.39' }
 }
+apply plugin: 'java'
+apply plugin: 'net.neoforged.gradle.userdev'
 
-version = project.mod_version
-group = project.mod_group_id
+group = mod_group_id
+version = mod_version
 base { archivesName = 'pipeme-extended' }
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 evaluationDependsOn(':pipeme-core')
 evaluationDependsOn(':pipeme')
 
-minecraft {
-    mappings channel: mapping_channel, version: mapping_version
-    copyIdeResources = true
-    runs {
-        configureEach {
-            workingDirectory project.file('run')
-            mods {
-                pipeme_extended { source sourceSets.main }
-                pipeme_core { source project(':pipeme-core').sourceSets.main }
-                pipeme { source project(':pipeme').sourceSets.main }
-            }
-        }
-        client { }
-        server { args '--nogui' }
-    }
-}
-
-repositories { mavenCentral() }
+runs { configureEach { modSource project.sourceSets.main } }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation "net.neoforged:neoforge:${neo_version}"
     implementation project(':pipeme-core')
     runtimeOnly project(':pipeme')
 }
 
-tasks.named('jar', Jar) { finalizedBy 'reobfJar' }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

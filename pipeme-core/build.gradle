@@ -1,24 +1,19 @@
-plugins {
-    id 'java-library'
-    id 'net.minecraftforge.gradle'
+buildscript {
+    repositories { maven { url = 'https://maven.neoforged.net/releases' } }
+    dependencies { classpath 'net.neoforged.gradle:userdev:7.1.39' }
 }
+apply plugin: 'java-library'
+apply plugin: 'net.neoforged.gradle.userdev'
 
 group = mod_group_id
 version = mod_version
 base { archivesName = 'pipeme-core' }
-java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
-
-minecraft {
-    mappings channel: mapping_channel, version: mapping_version
-    copyIdeResources = true
-}
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation "net.neoforged:neoforge:${neo_version}"
 }
 
-tasks.named('jar', Jar).configure {
-    manifest { attributes('Implementation-Title': 'Pipe Me Core', 'Implementation-Version': project.version) }
-    finalizedBy 'reobfJar'
-}
+runs { configureEach { modSource project.sourceSets.main } }
+
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

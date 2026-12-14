@@ -1,6 +1,5 @@
 .idea/
 .gradle/
-gradle/
 pipeme/.gradle/
 pipeme/.idea/
 pipeme/art/
@@ -18,6 +17,4 @@ pipeme-core/build/
 pipeme-extended/build/
 pipeme-extended/run/
 pipeme-extended/src/test/
-*gradlew
-*gradlew.bat
 jar_out/

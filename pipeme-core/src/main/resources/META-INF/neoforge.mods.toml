@@ -1,24 +1,24 @@
 modLoader = "javafml"
-loaderVersion = "[47,)"
-license = "GNU GPL 3.0"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
 
 [[mods]]
 modId = "pipeme_core"
-version = "1.0.0"
+version = "${mod_version}"
 displayName = "Pipe Me Core"
-authors = "lilyorb"
+authors = "${mod_authors}"
 description = "Resource-neutral pipe graph, routing, transport and rendering infrastructure."
 
 [[dependencies.pipeme_core]]
-modId = "forge"
-mandatory = true
-versionRange = "[47,)"
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.pipeme_core]]
 modId = "minecraft"
-mandatory = true
-versionRange = "[1.20.1,1.21)"
+type = "required"
+versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"

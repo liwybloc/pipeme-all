@@ -1,0 +1,38 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+
+[[mods]]
+modId = "pipeme_extended"
+version = "${mod_version}"
+displayName = "Pipe Me: Extended"
+authors = "${mod_authors}"
+description = "Optional Source, compressed air, heat and mana transport for Pipe Me."
+
+[[dependencies.pipeme_extended]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.pipeme_extended]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.pipeme_extended]]
+modId = "pipeme_core"
+type = "required"
+versionRange = "[1.0.0,1.1)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.pipeme_extended]]
+modId = "pipeme"
+type = "required"
+versionRange = "[1.0.0,1.1)"
+ordering = "AFTER"
+side = "BOTH"
