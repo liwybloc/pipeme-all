@@ -122,8 +122,10 @@ public final class PipeSettingsScreen extends AbstractContainerScreen<PipeSettin
         this.displayed = state.entries();
         final int mask = this.extracting ? state.extractionChannels() : state.insertionChannels();
         this.extraction.active = !this.selecting && !this.extracting; this.insertion.active = !this.selecting && this.extracting;
-        this.role.setMessage(Component.literal(state.role() == 3 ? "Both" : state.role() == 1 ? "Extract" : "Insert"));
-        this.role.setTooltip(Tooltip.create(Component.literal(state.link() ? "Direction at this wireless connection: extract into wireless / insert out of wireless / both." : "Cycle destination / provider / both. Use the wrench to disconnect.")));
+        this.role.setMessage(Component.literal(state.role() == 3 ? "Both" : state.role() == 1 ? "Extract" : state.role() == 2 ? "None" : "Insert"));
+        this.role.setTooltip(Tooltip.create(Component.literal(state.link()
+                ? "Direction at this wireless connection: insert, extract, both, or none."
+                : "Cycle insert, extract, both, or none.")));
         for (int color = 0; color < 16; color++) {
             final boolean enabled = (mask & 1 << color) != 0;
             final boolean selectedTab = color == this.color;

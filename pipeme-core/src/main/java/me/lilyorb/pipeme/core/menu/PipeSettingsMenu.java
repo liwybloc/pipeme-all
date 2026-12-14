@@ -109,8 +109,6 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
         return true;
     }
     private static boolean isEndpoint(final net.minecraft.server.level.ServerLevel level, final BlockPos position, final int face) {
-        final int configuration = PipeSavedData.get(level).configuration(position.asLong());
-        if ((configuration >>> (face * 2) & 3) == PipeState.DISCONNECTED) return false;
         final BlockPos adjacent = position.relative(net.minecraft.core.Direction.from3DDataValue(face));
         if (isLink(level,position,face)) return true;
         return level.hasChunkAt(adjacent) && !(level.getBlockState(adjacent).getBlock() instanceof PipeBlock)
@@ -165,7 +163,7 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
                     saved.resources(extracting,saved.resources(extracting) ^ 1 << resource);
                 }
                 case ROLE -> {
-                    saved.linkMode = saved.linkMode == PipeState.AUTO ? PipeState.PROVIDER : saved.linkMode == PipeState.PROVIDER ? PipeState.BOTH : PipeState.AUTO;
+                    saved.linkMode = nextRole(saved.linkMode);
                     if (saved.linkMode != PipeState.BOTH) this.selectedExtraction = saved.linkMode == PipeState.PROVIDER;
                 }
                 default -> { return false; }
@@ -240,7 +238,7 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
             switch (action) {
                 case RESOURCE -> saved.resources(extracting,saved.resources(extracting) ^ 1 << resource);
                 case ROLE -> {
-                    int role = current.role() == PipeState.AUTO ? PipeState.PROVIDER : current.role() == PipeState.PROVIDER ? PipeState.BOTH : PipeState.AUTO;
+                    final int role = nextRole(current.role());
                     PipeManager.get(player.serverLevel()).role(this.position,this.face,role);
                     if (role != PipeState.BOTH) this.selectedExtraction = role == PipeState.PROVIDER;
                 }
@@ -282,6 +280,14 @@ public final class PipeSettingsMenu extends AbstractContainerMenu {
     private static int resource(final Action action, final String entry) {
         if (action != Action.RESOURCE) return -1;
         try { return Integer.parseInt(entry); } catch (NumberFormatException invalid) { return -1; }
+    }
+    private static int nextRole(final int role) {
+        return switch (role) {
+            case PipeState.AUTO -> PipeState.PROVIDER;
+            case PipeState.PROVIDER -> PipeState.BOTH;
+            case PipeState.BOTH -> PipeState.DISCONNECTED;
+            default -> PipeState.AUTO;
+        };
     }
     private static void validateResource(final String id) {
         final String resourceId = ResourceFilter.entryId(id);
