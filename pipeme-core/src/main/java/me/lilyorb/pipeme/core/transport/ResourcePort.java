@@ -37,7 +37,7 @@ public interface ResourcePort {
     Payload extract(int slot, Payload resource, long maximum, boolean simulate);
     long insert(Payload resource, boolean simulate);
     default long insert(final Payload resource, final boolean simulate, final boolean immediate) {
-        return this.insert(resource,simulate);
+        return this.insert(resource, simulate);
     }
     default boolean allows(final Payload resource) {
         return true;

@@ -32,7 +32,8 @@ public interface PipePlatform {
     boolean resourceExists(String id);
     default int availableResources() {
         int mask = 0;
-        for (ResourceKind kind : kinds()) if (resourceAvailable(kind.ordinal())) mask |= 1 << kind.ordinal();
+        for (ResourceKind kind : kinds())
+            if (resourceAvailable(kind.ordinal())) mask |= 1 << kind.ordinal();
         return mask;
     }
     default java.util.List<ResourceKind> displayKinds() {

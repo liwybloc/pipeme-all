@@ -6,14 +6,14 @@ import net.minecraft.world.item.ItemStack;
 public final class WrenchSettings {
     public static final int DEFAULT = me.lilyorb.pipeme.core.item.WrenchState.DEFAULT;
     public static final int OTHER_MODS = 256, OTHER_CONFIGURED = 512, INSTANT = 1024;
-    public record Option(int flag, String key, int resourceOrdinal) {
-    }
+    public record Option(int flag, String key, int resourceOrdinal) {}
     public static java.util.List<Option> options() {
         final var options = new java.util.ArrayList<Option>();
-        for (final var kind : me.lilyorb.pipeme.core.network.PipeManager.platform().displayKinds()) options.add(new Option(1 << kind.ordinal(),kind.wrenchKey(),kind.ordinal()));
-        options.add(new Option(OTHER_MODS,"other_mods",-1));
-        options.add(new Option(OTHER_CONFIGURED,"other_configured",-1));
-        options.add(new Option(INSTANT,"instant",-1));
+        for (final var kind : me.lilyorb.pipeme.core.network.PipeManager.platform().displayKinds())
+            options.add(new Option(1 << kind.ordinal(), kind.wrenchKey(), kind.ordinal()));
+        options.add(new Option(OTHER_MODS, "other_mods", -1));
+        options.add(new Option(OTHER_CONFIGURED, "other_configured", -1));
+        options.add(new Option(INSTANT, "instant", -1));
         return java.util.List.copyOf(options);
     }
     private WrenchSettings() {
@@ -22,7 +22,7 @@ public final class WrenchSettings {
         return me.lilyorb.pipeme.core.item.WrenchState.read(stack);
     }
     public static void write(final ItemStack stack, final int settings) {
-        me.lilyorb.pipeme.core.item.WrenchState.write(stack,settings);
+        me.lilyorb.pipeme.core.item.WrenchState.write(stack, settings);
     }
     public static boolean wrench(final ItemStack stack) {
         return !stack.isEmpty() && (stack.getItem() instanceof PipeWrenchItem || WrenchState.taggedWrench(stack));

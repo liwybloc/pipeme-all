@@ -9,7 +9,7 @@ public interface ResourceKind {
         return id();
     }
     default String abbreviation() {
-        return label().substring(0,1).toUpperCase(java.util.Locale.ROOT);
+        return label().substring(0, 1).toUpperCase(java.util.Locale.ROOT);
     }
     default String icon() {
         return null;

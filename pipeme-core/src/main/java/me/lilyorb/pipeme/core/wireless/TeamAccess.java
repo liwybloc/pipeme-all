@@ -1,7 +1,7 @@
 package me.lilyorb.pipeme.core.wireless;
 
-import net.minecraft.server.level.ServerPlayer;
 import java.util.UUID;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class TeamAccess {
     public interface Teams {

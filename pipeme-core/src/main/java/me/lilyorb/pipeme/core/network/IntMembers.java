@@ -24,15 +24,19 @@ public final class IntMembers {
 
     public void ensureCapacity(final int capacity) {
         final int count = (capacity + 1023) >>> 10;
-        if (this.pages == null) this.pages = new int[Math.max(1, count)][];
-        else if (count > this.pages.length) this.pages = Arrays.copyOf(this.pages, Math.max(count, this.pages.length * 2));
+        if (this.pages == null)
+            this.pages = new int[Math.max(1, count)][];
+        else if (count > this.pages.length)
+            this.pages = Arrays.copyOf(this.pages, Math.max(count, this.pages.length * 2));
     }
     public void add(final int value) {
         this.ensureCapacity(this.size + 1);
         final int page = this.size >>> 10;
         final int offset = this.size & 1023;
-        if (this.pages[page] == null) this.pages[page] = new int[page == 0 ? 16 : 1024];
-        else if (offset == this.pages[page].length) this.pages[page] = Arrays.copyOf(this.pages[page], Math.min(1024, offset * 2));
+        if (this.pages[page] == null)
+            this.pages[page] = new int[page == 0 ? 16 : 1024];
+        else if (offset == this.pages[page].length)
+            this.pages[page] = Arrays.copyOf(this.pages[page], Math.min(1024, offset * 2));
         this.pages[page][offset] = value;
         this.size++;
     }
@@ -43,7 +47,8 @@ public final class IntMembers {
     public long allocatedBytes() {
         if (this.pages == null) return 0;
         long bytes = (long) this.pages.length * 4;
-        for (final int[] page : this.pages) if (page != null) bytes += (long) page.length * 4;
+        for (final int[] page : this.pages)
+            if (page != null) bytes += (long) page.length * 4;
         return bytes;
     }
 }

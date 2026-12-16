@@ -1,8 +1,8 @@
 package me.lilyorb.pipeme.core.client;
 
 import me.lilyorb.pipeme.core.PipeCore;
-import me.lilyorb.pipeme.core.wireless.WirelessMenu;
 import me.lilyorb.pipeme.core.client.WirelessScreen;
+import me.lilyorb.pipeme.core.wireless.WirelessMenu;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -14,9 +14,12 @@ public final class WirelessClient {
     private WirelessClient() {
     }
     @SubscribeEvent
-    public static void setup(final FMLClientSetupEvent event) { event.enqueueWork(() -> {
+    public static void setup(final FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
             if (!PipeCore.menusConfigured()) return;
-        WirelessScreen.configure(new net.minecraft.resources.ResourceLocation(PipeCore.CONTENT_NAMESPACE,"textures/gui/wireless.png"));
-        MenuScreens.register(PipeCore.wirelessMenu(), WirelessScreen::new);
-    }); }
+            WirelessScreen.configure(new net.minecraft.resources.ResourceLocation(
+                    PipeCore.CONTENT_NAMESPACE, "textures/gui/wireless.png"));
+            MenuScreens.register(PipeCore.wirelessMenu(), WirelessScreen::new);
+        });
+    }
 }

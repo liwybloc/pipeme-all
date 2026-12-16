@@ -24,10 +24,10 @@ final class PositionIndex {
         final int slot = this.shard(position);
         Long2IntOpenHashMap shard = this.shards[slot];
         if (shard == null) {
-          shard = new Long2IntOpenHashMap();
-          shard.defaultReturnValue(-1);
-          this.shards[slot] = shard;
-      }
+            shard = new Long2IntOpenHashMap();
+            shard.defaultReturnValue(-1);
+            this.shards[slot] = shard;
+        }
         if (shard.put(position, value) < 0) this.size++;
     }
     public int remove(final long position) {
@@ -41,7 +41,8 @@ final class PositionIndex {
         long bytes = (long) this.shards.length * 4;
         for (final Long2IntOpenHashMap shard : this.shards) {
             if (shard == null) continue;
-            final long capacity = Math.max(2, Long.highestOneBit(Math.max(1, (long) Math.ceil(shard.size() / 0.75) - 1)) << 1);
+            final long capacity =
+                    Math.max(2, Long.highestOneBit(Math.max(1, (long) Math.ceil(shard.size() / 0.75) - 1)) << 1);
             bytes += (capacity + 1) * 12;
         }
         return bytes;

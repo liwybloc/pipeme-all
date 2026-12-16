@@ -5,9 +5,8 @@ import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.api.event.TeamEvent;
 import me.lilyorb.pipeme.core.wireless.WirelessFabric;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.network.chat.Component;
 
-import java.awt.*;
+import net.minecraft.network.chat.Component;
 import java.util.UUID;
 
 public final class FTBTeamAccess {
@@ -27,7 +26,7 @@ public final class FTBTeamAccess {
     }
     public static String name(final UUID id) {
         if (!FTBTeamsAPI.api().isManagerLoaded()) return id.toString().substring(0,8);
-        return FTBTeamsAPI.api().getManager().getTeamByID(id).map(Team::getName).map(Component::toString).orElse("Unavailable team");
+        return FTBTeamsAPI.api().getManager().getTeamByID(id).map(Team::getName).map(Component::getString).orElse("Unavailable team");
     }
     public static void register() {
         TeamEvent.DELETED.register(event -> {

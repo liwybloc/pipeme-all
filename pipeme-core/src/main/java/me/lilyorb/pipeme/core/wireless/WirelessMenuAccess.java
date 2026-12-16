@@ -1,8 +1,8 @@
 package me.lilyorb.pipeme.core.wireless;
 
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.network.FriendlyByteBuf;
 
 public interface WirelessMenuAccess {
     BlockEntity blockEntity();

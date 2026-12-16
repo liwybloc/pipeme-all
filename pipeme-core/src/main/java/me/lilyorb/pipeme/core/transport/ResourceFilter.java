@@ -1,12 +1,5 @@
 package me.lilyorb.pipeme.core.transport;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.TagParser;
-import net.minecraft.resources.ResourceLocation;
-
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
@@ -14,22 +7,28 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.resources.ResourceLocation;
 
 public final class ResourceFilter {
     public static final int LIMIT = 64;
     public static final int MAX_ENTRY_LENGTH = 8192;
     private final Set<String> entries = new LinkedHashSet<>();
-    private final Map<String,CompoundTag> itemTags = new HashMap<>();
+    private final Map<String, CompoundTag> itemTags = new HashMap<>();
     private boolean deny = true;
     private boolean enabled = true;
     private boolean matchNbt;
 
     public boolean allows(final String id, final java.util.function.Predicate<String> tagMatcher) {
-        return this.allows(id,tagMatcher,tag -> false);
+        return this.allows(id, tagMatcher, tag -> false);
     }
 
     public boolean allows(final String id, final java.util.function.Predicate<String> tagMatcher,
-                          final java.util.function.Predicate<CompoundTag> nbtMatcher) {
+            final java.util.function.Predicate<CompoundTag> nbtMatcher) {
         if (!this.enabled) return true;
         boolean found = false;
         for (final String entry : this.entries) {
@@ -39,7 +38,7 @@ public final class ResourceFilter {
                     break;
                 }
             } else if (entryId(entry).equals(id)
-                    && (!this.matchNbt || nbtMatcher.test(this.itemTags.getOrDefault(entry,new CompoundTag())))) {
+                    && (!this.matchNbt || nbtMatcher.test(this.itemTags.getOrDefault(entry, new CompoundTag())))) {
                 found = true;
                 break;
             }
@@ -72,20 +71,21 @@ public final class ResourceFilter {
     }
 
     public static String normalize(final String entry) {
-        if (entry == null || entry.length() > MAX_ENTRY_LENGTH) throw new IllegalArgumentException("Filter entry is too long");
+        if (entry == null || entry.length() > MAX_ENTRY_LENGTH)
+            throw new IllegalArgumentException("Filter entry is too long");
         final String trimmed = entry.strip();
         final int separator = trimmed.indexOf('|');
         if (separator < 0) return normalizeId(trimmed);
 
-        final String id = normalizeId(trimmed.substring(0,separator));
+        final String id = normalizeId(trimmed.substring(0, separator));
         if (id.startsWith("#")) throw new IllegalArgumentException("NBT filters require an item ID");
         try {
             final byte[] bytes = Base64.getUrlDecoder().decode(trimmed.substring(separator + 1));
             if (bytes.length > 4096) throw new IllegalArgumentException("Item NBT is too large");
-            TagParser.parseTag(new String(bytes,StandardCharsets.UTF_8));
+            TagParser.parseTag(new String(bytes, StandardCharsets.UTF_8));
             return id + "|" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         } catch (final IllegalArgumentException | com.mojang.brigadier.exceptions.CommandSyntaxException invalid) {
-            throw new IllegalArgumentException("Invalid item NBT filter",invalid);
+            throw new IllegalArgumentException("Invalid item NBT filter", invalid);
         }
     }
 
@@ -99,14 +99,14 @@ public final class ResourceFilter {
     public static String itemEntry(final String id, final CompoundTag nbt) {
         final String normalized = normalizeId(id);
         if (normalized.startsWith("#")) throw new IllegalArgumentException("Expected an item ID");
-        final String encoded = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(nbt.toString().getBytes(StandardCharsets.UTF_8));
+        final String encoded =
+                Base64.getUrlEncoder().withoutPadding().encodeToString(nbt.toString().getBytes(StandardCharsets.UTF_8));
         return normalize(normalized + "|" + encoded);
     }
 
     public static String entryId(final String entry) {
         final int separator = entry.indexOf('|');
-        return separator < 0 ? entry : entry.substring(0,separator);
+        return separator < 0 ? entry : entry.substring(0, separator);
     }
 
     public boolean add(final String entry) {
@@ -117,9 +117,9 @@ public final class ResourceFilter {
         if (normalized.indexOf('|') >= 0) {
             final byte[] bytes = Base64.getUrlDecoder().decode(normalized.substring(normalized.indexOf('|') + 1));
             try {
-                this.itemTags.put(normalized,TagParser.parseTag(new String(bytes,StandardCharsets.UTF_8)));
+                this.itemTags.put(normalized, TagParser.parseTag(new String(bytes, StandardCharsets.UTF_8)));
             } catch (final com.mojang.brigadier.exceptions.CommandSyntaxException impossible) {
-                throw new IllegalArgumentException("Invalid item NBT filter",impossible);
+                throw new IllegalArgumentException("Invalid item NBT filter", impossible);
             }
         }
         return true;
@@ -142,17 +142,18 @@ public final class ResourceFilter {
     public CompoundTag save() {
         final CompoundTag tag = new CompoundTag();
         final ListTag entries = new ListTag();
-        for (final String entry : this.entries) entries.add(StringTag.valueOf(entry));
-        tag.put("entries",entries);
-        tag.putBoolean("deny",this.deny);
-        tag.putBoolean("matchNbt",this.matchNbt);
-        tag.putInt("version",3);
+        for (final String entry : this.entries)
+            entries.add(StringTag.valueOf(entry));
+        tag.put("entries", entries);
+        tag.putBoolean("deny", this.deny);
+        tag.putBoolean("matchNbt", this.matchNbt);
+        tag.putInt("version", 3);
         return tag;
     }
 
     public static ResourceFilter load(final CompoundTag tag) {
         final ResourceFilter filter = new ResourceFilter();
-        for (final Tag entry : tag.getList("entries",Tag.TAG_STRING)) {
+        for (final Tag entry : tag.getList("entries", Tag.TAG_STRING)) {
             if (filter.entries.size() >= LIMIT) break;
             try {
                 filter.add(entry.getAsString());

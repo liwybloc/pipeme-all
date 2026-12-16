@@ -3,10 +3,9 @@ package me.lilyorb.pipeme.core.network;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import me.lilyorb.pipeme.core.transport.TimingWheel;
-
 import java.util.Collection;
 import java.util.IdentityHashMap;
+import me.lilyorb.pipeme.core.transport.TimingWheel;
 
 public final class EndpointRegistry<P extends EndpointRegistry.Port> {
     public static class Port extends TimingWheel.Task {
@@ -22,12 +21,13 @@ public final class EndpointRegistry<P extends EndpointRegistry.Port> {
         private PipeGraph.Destination group;
 
         public Port(final int key, final Object identity, final boolean provider) {
-            this(key,identity,provider,0);
+            this(key, identity, provider, 0);
         }
         public Port(final int key, final Object identity, final boolean provider, final int channel) {
-            this(key,identity,provider,!provider,channel);
+            this(key, identity, provider, !provider, channel);
         }
-        public Port(final int key, final Object identity, final boolean provider, final boolean destination, final int channel) {
+        public Port(final int key, final Object identity, final boolean provider, final boolean destination,
+                final int channel) {
             this.key = key;
             this.destination = destination;
             this.channel = channel;
@@ -83,17 +83,19 @@ public final class EndpointRegistry<P extends EndpointRegistry.Port> {
     private void attach(final Port port, final PipeGraph.Network network) {
         port.network = network;
         if (port.provider) {
-          port.providerMembership = network.providers.size();
-          network.providers.add(port.key);
-      }
+            port.providerMembership = network.providers.size();
+            network.providers.add(port.key);
+        }
         if (port.destination) {
-            port.destinationMembership = network.destinations.size(); network.destinations.add(port.key);
+            port.destinationMembership = network.destinations.size();
+            network.destinations.add(port.key);
             if (network.identities == null) {
-              network.identities = new IdentityHashMap<>();
-              network.receivers = new ObjectArrayList<>();
-          }
+                network.identities = new IdentityHashMap<>();
+                network.receivers = new ObjectArrayList<>();
+            }
             if (network.channelIdentities[port.channel] == null) {
-                network.channelIdentities[port.channel] = port.channel == 0 ? network.identities : new IdentityHashMap<>();
+                network.channelIdentities[port.channel] =
+                        port.channel == 0 ? network.identities : new IdentityHashMap<>();
                 network.channelReceivers[port.channel] = new ObjectArrayList<>();
             }
             final IdentityHashMap<Object, PipeGraph.Destination> identities = network.channelIdentities[port.channel];
@@ -113,9 +115,9 @@ public final class EndpointRegistry<P extends EndpointRegistry.Port> {
         network.endpointVersion++;
     }
     private void detach(final Port port, final PipeGraph.Network network) {
-        if (port.provider) this.removeMember(network.providers,port.providerMembership,true);
+        if (port.provider) this.removeMember(network.providers, port.providerMembership, true);
         if (port.destination) {
-            this.removeMember(network.destinations,port.destinationMembership,false);
+            this.removeMember(network.destinations, port.destinationMembership, false);
             final PipeGraph.Destination destination = port.group;
             final int lastPort = destination.ports.removeInt(destination.ports.size() - 1);
             if (port.portMembership < destination.ports.size()) {
@@ -127,7 +129,7 @@ public final class EndpointRegistry<P extends EndpointRegistry.Port> {
                 final ObjectArrayList<PipeGraph.Destination> channel = network.channelReceivers[port.channel];
                 final PipeGraph.Destination lastChannel = channel.remove(channel.size() - 1);
                 if (destination.channelMembership < channel.size()) {
-                    channel.set(destination.channelMembership,lastChannel);
+                    channel.set(destination.channelMembership, lastChannel);
                     lastChannel.channelMembership = destination.channelMembership;
                 }
                 final PipeGraph.Destination lastDestination = network.receivers.remove(network.receivers.size() - 1);
@@ -142,9 +144,12 @@ public final class EndpointRegistry<P extends EndpointRegistry.Port> {
     private void removeMember(final IntArrayList list, final int membership, final boolean provider) {
         final int last = list.removeInt(list.size() - 1);
         if (membership >= list.size()) return;
-        list.set(membership,last);
+        list.set(membership, last);
         final Port moved = this.ports.get(last);
-        if (provider) moved.providerMembership = membership; else moved.destinationMembership = membership;
+        if (provider)
+            moved.providerMembership = membership;
+        else
+            moved.destinationMembership = membership;
     }
     public void validate(final PipeGraph graph) {
         final it.unimi.dsi.fastutil.ints.IntOpenHashSet seen = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
@@ -154,22 +159,30 @@ public final class EndpointRegistry<P extends EndpointRegistry.Port> {
                 for (int i = 0; i < list.size(); i++) {
                     final Port port = this.ports.get(list.getInt(i));
                     if (port == null || !port.valid || port.network != network
-                            || (role == 0 ? !port.provider || port.providerMembership != i : !port.destination || port.destinationMembership != i)
-                            || graph.network(port.key / this.portsPerPipe) != network) throw new IllegalStateException("Invalid physical endpoint");
+                            || (role == 0 ? !port.provider || port.providerMembership != i
+                                          : !port.destination || port.destinationMembership != i)
+                            || graph.network(port.key / this.portsPerPipe) != network)
+                        throw new IllegalStateException("Invalid physical endpoint");
                     seen.add(port.key);
                 }
             }
             int destinations = 0;
-            if (network.receivers != null) for (int i = 0; i < network.receivers.size(); i++) {
-                final PipeGraph.Destination group = network.receivers.get(i);
-                if (group.membership != i || group.ports.isEmpty() || network.channelIdentities[group.channel].get(group.identity) != group) throw new IllegalStateException("Invalid logical destination");
-                for (int index = 0; index < group.ports.size(); index++) {
-                    final Port port = this.ports.get(group.ports.getInt(index));
-                    if (port == null || port.group != group || port.portMembership != index || port.identity != group.identity) throw new IllegalStateException("Invalid port reference count");
-                    destinations++;
+            if (network.receivers != null)
+                for (int i = 0; i < network.receivers.size(); i++) {
+                    final PipeGraph.Destination group = network.receivers.get(i);
+                    if (group.membership != i || group.ports.isEmpty()
+                            || network.channelIdentities[group.channel].get(group.identity) != group)
+                        throw new IllegalStateException("Invalid logical destination");
+                    for (int index = 0; index < group.ports.size(); index++) {
+                        final Port port = this.ports.get(group.ports.getInt(index));
+                        if (port == null || port.group != group || port.portMembership != index
+                                || port.identity != group.identity)
+                            throw new IllegalStateException("Invalid port reference count");
+                        destinations++;
+                    }
                 }
-            }
-            if (destinations != network.destinations.size()) throw new IllegalStateException("Destination physical port count mismatch");
+            if (destinations != network.destinations.size())
+                throw new IllegalStateException("Destination physical port count mismatch");
         }
         if (seen.size() != this.ports.size()) throw new IllegalStateException("Orphaned physical port");
     }

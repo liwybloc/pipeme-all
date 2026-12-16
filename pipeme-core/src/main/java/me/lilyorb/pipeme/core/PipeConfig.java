@@ -19,9 +19,9 @@ public final class PipeConfig {
 
     static {
         final ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
-        VISUAL_MICROS = builder.defineInRange("visualRoutingBudgetMicros",500,100,50000);
-        VISUAL_STARTUP_MICROS = builder.defineInRange("visualStartupBudgetMicros",2000,100,50000);
-        VISUAL_STEPS = builder.defineInRange("visualRoutingStepsPerTick",8192,1,1000000);
+        VISUAL_MICROS = builder.defineInRange("visualRoutingBudgetMicros", 500, 100, 50000);
+        VISUAL_STARTUP_MICROS = builder.defineInRange("visualStartupBudgetMicros", 2000, 100, 50000);
+        VISUAL_STEPS = builder.defineInRange("visualRoutingStepsPerTick", 8192, 1, 1000000);
         RETRY = builder.defineInRange("maximumRetryTicks", 64, 1, 1200);
         INFINITY = builder.define("enableInfinityUpgrade", true);
         BUDGET_MICROS = builder.defineInRange("processingBudgetMicros", 1500, 100, 50000);
@@ -36,5 +36,4 @@ public final class PipeConfig {
 
     private PipeConfig() {
     }
-
 }

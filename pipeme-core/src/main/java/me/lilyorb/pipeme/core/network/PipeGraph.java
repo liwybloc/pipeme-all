@@ -2,12 +2,11 @@ package me.lilyorb.pipeme.core.network;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-
-import me.lilyorb.pipeme.core.transport.ResourceKind;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.IdentityHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import me.lilyorb.pipeme.core.transport.ResourceKind;
 
 public final class PipeGraph {
     public interface Listener {
@@ -94,16 +93,24 @@ public final class PipeGraph {
     public long searches;
     public long endpointMigrations;
 
-    private interface Work { boolean step(); default boolean migration() { return false; } }
+    private interface Work {
+        boolean step();
+        default boolean migration() {
+            return false;
+        }
+    }
 
     public PipeGraph(final Listener listener, final ResourceKind... types) {
-        if (types.length == 0 || types.length > 8) throw new IllegalArgumentException("The packed graph supports one to eight lanes");
+        if (types.length == 0 || types.length > 8)
+            throw new IllegalArgumentException("The packed graph supports one to eight lanes");
         this.types = types.clone();
         for (int index = 0; index < types.length; index++) {
-            if (types[index] == null || types[index].ordinal() != index) throw new IllegalArgumentException("Lane IDs must be dense and stable");
+            if (types[index] == null || types[index].ordinal() != index)
+                throw new IllegalArgumentException("Lane IDs must be dense and stable");
         }
         this.listener = listener;
-        for (int i = 0; i < 6; i++) this.searchMembers[i] = new IntMembers();
+        for (int i = 0; i < 6; i++)
+            this.searchMembers[i] = new IntMembers();
     }
 
     public int size() {
@@ -132,11 +139,11 @@ public final class PipeGraph {
     }
     public boolean needsRepair(final int pipe, final int face) {
         final long pos = this.position(pipe);
-        final int other = PackedPosition.canStep(pos,face) ? this.index(PackedPosition.step(pos,face)) : -1;
-        final boolean connect = other >= 0 && this.compatible(pipe,other)
-                && PipeState.mode(this.state(pipe),face) != PipeState.DISCONNECTED
-                && PipeState.mode(this.state(other),face ^ 1) != PipeState.DISCONNECTED;
-        return this.neighbor(pipe,face) != (connect ? other : -1);
+        final int other = PackedPosition.canStep(pos, face) ? this.index(PackedPosition.step(pos, face)) : -1;
+        final boolean connect = other >= 0 && this.compatible(pipe, other)
+                && PipeState.mode(this.state(pipe), face) != PipeState.DISCONNECTED
+                && PipeState.mode(this.state(other), face ^ 1) != PipeState.DISCONNECTED;
+        return this.neighbor(pipe, face) != (connect ? other : -1);
     }
     public Network network(final int pipe) {
         return this.networks.get(this.pages[pipe >>> 10].networkIds[pipe & 1023]);
@@ -154,9 +161,11 @@ public final class PipeGraph {
         return (this.pages[pipe >>> 10].types[pipe & 1023] & 2048) != 0;
     }
     private boolean compatible(final int first, final int second) {
-        return this.tier(first) == this.tier(second) && this.type(first) == this.type(second) && !(this.wireless(first) && this.wireless(second))
+        return this.tier(first) == this.tier(second) && this.type(first) == this.type(second)
+                && !(this.wireless(first) && this.wireless(second))
                 && (this.resources(first) & this.resources(second)) != 0
-                && (!this.strictResources(first) && !this.strictResources(second) || this.resources(first) == this.resources(second));
+                && (!this.strictResources(first) && !this.strictResources(second)
+                        || this.resources(first) == this.resources(second));
     }
     public int tier(final int pipe) {
         return this.pages[pipe >>> 10].tiers[pipe & 1023];
@@ -173,8 +182,10 @@ public final class PipeGraph {
 
     public long estimatedStorageBytes() {
         long bytes = this.estimatedArrayBytes() + this.free.allocatedBytes();
-        for (final IntMembers list : this.searchMembers) bytes += list.allocatedBytes();
-        for (final Network network : this.networks.values()) bytes += network.members.allocatedBytes();
+        for (final IntMembers list : this.searchMembers)
+            bytes += list.allocatedBytes();
+        for (final Network network : this.networks.values())
+            bytes += network.members.allocatedBytes();
         return bytes + this.lookup.estimatedBytes();
     }
 
@@ -183,12 +194,14 @@ public final class PipeGraph {
         final boolean after = (providers | destinations) != 0;
         if (before != (((providers & 63) << 6) | ((destinations & 63) << 12))) this.listener.visual(this.network(pipe));
         if ((before != 0) != after) this.network(pipe).visualHeads += after ? 1 : -1;
-        this.pages[pipe >>> 10].states[pipe & 1023] = (this.pages[pipe >>> 10].states[pipe & 1023] & ~0x3ffc0) | ((providers & 63) << 6) | ((destinations & 63) << 12);
+        this.pages[pipe >>> 10].states[pipe & 1023] = (this.pages[pipe >>> 10].states[pipe & 1023] & ~0x3ffc0)
+                | ((providers & 63) << 6) | ((destinations & 63) << 12);
         this.listener.changed(pipe);
     }
 
     private void requireClean() {
-        if (this.pending()) throw new IllegalStateException("Finish deferred topology before applying the next mutation");
+        if (this.pending())
+            throw new IllegalStateException("Finish deferred topology before applying the next mutation");
     }
 
     private Network create(final ResourceKind type, final int tier) {
@@ -202,9 +215,9 @@ public final class PipeGraph {
         final int page = this.allocated >>> 10;
         if (page == this.pages.length) this.pages = Arrays.copyOf(this.pages, this.pages.length * 2);
         if (this.pages[page] == null) {
-          this.pages[page] = new Page();
-          this.pageCount++;
-      }
+            this.pages[page] = new Page();
+            this.pageCount++;
+        }
         return this.allocated++;
     }
 
@@ -225,9 +238,9 @@ public final class PipeGraph {
 
     private void move(final int pipe, final Network from, final Network to) {
         if (from.visualHeads != 0 && (this.state(pipe) & 0x3ffc0) != 0) {
-          from.visualHeads--;
-          to.visualHeads++;
-      }
+            from.visualHeads--;
+            to.visualHeads++;
+        }
         if (from.visualPublished && !to.visualPublished) to.visualPublished = true;
         this.detach(pipe, from);
         this.attach(pipe, to);
@@ -236,22 +249,28 @@ public final class PipeGraph {
     }
 
     public int add(final long pos, final ResourceKind type, final int configuration) {
-        return this.add(pos,type,configuration,0);
+        return this.add(pos, type, configuration, 0);
     }
     public int add(final long pos, final ResourceKind type, final int configuration, final int tier) {
-        return this.add(pos,type,configuration,tier,false);
+        return this.add(pos, type, configuration, tier, false);
     }
-    public int add(final long pos, final ResourceKind type, final int configuration, final int tier, final boolean wireless) {
-        return this.add(pos,type,configuration,tier,wireless,tier == 0 ? 1 << type.ordinal() : (1 << this.types.length) - 1,false);
+    public int add(
+            final long pos, final ResourceKind type, final int configuration, final int tier, final boolean wireless) {
+        return this.add(pos, type, configuration, tier, wireless,
+                tier == 0 ? 1 << type.ordinal() : (1 << this.types.length) - 1, false);
     }
-    public int add(final long pos, final ResourceKind type, final int configuration, final int tier, final boolean wireless, final int resources, final boolean strict) {
-        if (type == null || type.ordinal() < 0 || type.ordinal() >= this.types.length || this.types[type.ordinal()] != type) throw new IllegalArgumentException("Unregistered graph lane");
+    public int add(final long pos, final ResourceKind type, final int configuration, final int tier,
+            final boolean wireless, final int resources, final boolean strict) {
+        if (type == null || type.ordinal() < 0 || type.ordinal() >= this.types.length
+                || this.types[type.ordinal()] != type)
+            throw new IllegalArgumentException("Unregistered graph lane");
         if ((resources & ~255) != 0) throw new IllegalArgumentException("Invalid pipe resource mask");
         this.requireClean();
         if (this.lookup.containsKey(pos)) return this.lookup.get(pos);
         final int pipe = this.allocate();
         this.pages[pipe >>> 10].positions[pipe & 1023] = pos;
-        this.pages[pipe >>> 10].types[pipe & 1023] = (short) (type.ordinal() | resources << 3 | (strict ? 2048 : 0) | (wireless ? 4096 : 0));
+        this.pages[pipe >>> 10].types[pipe & 1023] =
+                (short) (type.ordinal() | resources << 3 | (strict ? 2048 : 0) | (wireless ? 4096 : 0));
         this.pages[pipe >>> 10].tiers[pipe & 1023] = (byte) tier;
         this.pages[pipe >>> 10].states[pipe & 1023] = (configuration & 4095) << 18;
         this.pages[pipe >>> 10].visits[pipe & 1023] = 0;
@@ -259,25 +278,33 @@ public final class PipeGraph {
         int count = 0;
         Network largest = null;
         for (int face = 0; face < 6; face++) {
-            if (!PackedPosition.canStep(pos, face) || PipeState.mode(this.pages[pipe >>> 10].states[pipe & 1023], face) == PipeState.DISCONNECTED) continue;
+            if (!PackedPosition.canStep(pos, face)
+                    || PipeState.mode(this.pages[pipe >>> 10].states[pipe & 1023], face) == PipeState.DISCONNECTED)
+                continue;
             final int other = this.lookup.get(PackedPosition.step(pos, face));
-            if (other < 0 || !this.compatible(pipe,other) || PipeState.mode(this.pages[other >>> 10].states[other & 1023], face ^ 1) == PipeState.DISCONNECTED) continue;
+            if (other < 0 || !this.compatible(pipe, other)
+                    || PipeState.mode(this.pages[other >>> 10].states[other & 1023], face ^ 1)
+                            == PipeState.DISCONNECTED)
+                continue;
             this.link(pipe, other, face);
             final Network network = this.network(other);
             boolean found = false;
-            for (int i = 0; i < count; i++) found |= adjacent[i] == network;
+            for (int i = 0; i < count; i++)
+                found |= adjacent[i] == network;
             if (found) continue;
             adjacent[count++] = network;
             if (largest == null || network.members.size() > largest.members.size()) largest = network;
         }
-        if (largest == null) largest = this.create(type,tier);
+        if (largest == null) largest = this.create(type, tier);
         this.attach(pipe, largest);
         this.lookup.put(pos, pipe);
         largest.topologyVersion++;
         this.listener.topology(largest);
         this.listener.changed(pipe);
-        if (count > 1) this.work = new Merge(largest, adjacent, count);
-        else Arrays.fill(adjacent, null);
+        if (count > 1)
+            this.work = new Merge(largest, adjacent, count);
+        else
+            Arrays.fill(adjacent, null);
         return pipe;
     }
 
@@ -318,29 +345,32 @@ public final class PipeGraph {
         this.free.add(pipe);
         network.topologyVersion++;
         this.listener.topology(network);
-        if (network.members.isEmpty()) this.networks.remove(network.id);
-        else if (count > 1) this.work = new Search(network, seeds, count);
+        if (network.members.isEmpty())
+            this.networks.remove(network.id);
+        else if (count > 1)
+            this.work = new Search(network, seeds, count);
     }
 
     public void configure(final int pipe, final int face, final int mode) {
         this.requireClean();
-        this.pages[pipe >>> 10].states[pipe & 1023] = PipeState.configure(this.pages[pipe >>> 10].states[pipe & 1023], face, mode);
+        this.pages[pipe >>> 10].states[pipe & 1023] =
+                PipeState.configure(this.pages[pipe >>> 10].states[pipe & 1023], face, mode);
         final long pos = this.pages[pipe >>> 10].positions[pipe & 1023];
         final int other = PackedPosition.canStep(pos, face) ? this.index(PackedPosition.step(pos, face)) : -1;
         final int linkedPeer = this.neighbor(pipe, face);
         final boolean linked = linkedPeer >= 0;
-        final boolean connect = other >= 0 && this.compatible(pipe,other)
-                && mode != PipeState.DISCONNECTED && PipeState.mode(this.pages[other >>> 10].states[other & 1023], face ^ 1) != PipeState.DISCONNECTED;
+        final boolean connect = other >= 0 && this.compatible(pipe, other) && mode != PipeState.DISCONNECTED
+                && PipeState.mode(this.pages[other >>> 10].states[other & 1023], face ^ 1) != PipeState.DISCONNECTED;
         final Network a = this.network(pipe);
         a.topologyVersion++;
         this.listener.topology(a);
         if (linked && (!connect || linkedPeer != other)) {
             this.unlink(pipe, linkedPeer, face);
-            this.work = new Search(a, new int[]{pipe, linkedPeer}, 2);
+            this.work = new Search(a, new int[] {pipe, linkedPeer}, 2);
         } else if (!linked && connect) {
             this.link(pipe, other, face);
             final Network b = this.network(other);
-            if (a != b) this.work = new Merge(a.members.size() >= b.members.size() ? a : b, new Network[]{a, b}, 2);
+            if (a != b) this.work = new Merge(a.members.size() >= b.members.size() ? a : b, new Network[] {a, b}, 2);
         }
         this.listener.changed(pipe);
     }
@@ -354,17 +384,20 @@ public final class PipeGraph {
         int migrated = 0;
         while (this.work != null && (searched + migrated == 0 || System.nanoTime() < deadline)) {
             if (this.work.migration()) {
-              if (migrated >= migrationQuota) break;
-              migrated++;
-          }
-            else { if (searched >= searchQuota) break; searched++; }
+                if (migrated >= migrationQuota) break;
+                migrated++;
+            } else {
+                if (searched >= searchQuota) break;
+                searched++;
+            }
             if (this.work.step()) this.work = null;
         }
         return searched + migrated;
     }
 
     public void finish() {
-        while (this.pending()) this.advance(Integer.MAX_VALUE, Long.MAX_VALUE);
+        while (this.pending())
+            this.advance(Integer.MAX_VALUE, Long.MAX_VALUE);
     }
 
     private final class Merge implements Work {
@@ -378,9 +411,9 @@ public final class PipeGraph {
             this.sources = sources;
             this.count = count;
             for (int i = 0; i < count; i++) {
-              sources[i].dirty = true;
-              listener.topology(sources[i]);
-          }
+                sources[i].dirty = true;
+                listener.topology(sources[i]);
+            }
             target.dirty = true;
         }
 
@@ -456,7 +489,8 @@ public final class PipeGraph {
 
         private void newEpoch() {
             if (++epoch == 0) {
-                for (final Page page : pages) if (page != null) Arrays.fill(page.visits, 0);
+                for (final Page page : pages)
+                    if (page != null) Arrays.fill(page.visits, 0);
                 epoch = 1;
             }
             this.stamp = epoch;
@@ -464,7 +498,8 @@ public final class PipeGraph {
 
         private int root(final int group) {
             int current = group;
-            while (this.parent[current] != current) current = this.parent[current];
+            while (this.parent[current] != current)
+                current = this.parent[current];
             return current;
         }
 
@@ -506,9 +541,9 @@ public final class PipeGraph {
             if (!this.chain) {
                 for (int i = 0; i < this.count; i++) {
                     if (this.root(i) == group && this.head[i] < this.members[i].size()) {
-                      queue = i;
-                      break;
-                  }
+                        queue = i;
+                        break;
+                    }
                 }
             }
             final IntMembers list = this.members[queue];
@@ -518,9 +553,9 @@ public final class PipeGraph {
             if (this.chain) {
                 final int degree = Integer.bitCount(pages[pipe >>> 10].states[pipe & 1023] & 63);
                 if (degree > 2) {
-                  this.fallback();
-                  return false;
-              }
+                    this.fallback();
+                    return false;
+                }
                 int next = -1;
                 int mask = pages[pipe >>> 10].states[pipe & 1023] & 63;
                 while (mask != 0) {
@@ -531,9 +566,9 @@ public final class PipeGraph {
                 }
                 if (next >= 0) {
                     if (pages[next >>> 10].visits[next & 1023] == this.stamp) {
-                      this.fallback();
-                      return false;
-                  }
+                        this.fallback();
+                        return false;
+                    }
                     pages[next >>> 10].visits[next & 1023] = this.stamp;
                     pages[next >>> 10].owners[next & 1023] = (byte) group;
                     this.previous[group] = pipe;
@@ -585,10 +620,11 @@ public final class PipeGraph {
                     continue;
                 }
                 if (this.targets[root] == null) {
-                    this.targets[root] = create(this.original.type,this.original.tier);
+                    this.targets[root] = create(this.original.type, this.original.tier);
                     this.targets[root].dirty = true;
                     int capacity = 0;
-                    for (int i = 0; i < this.count; i++) if (this.root(i) == root) capacity += this.members[i].size();
+                    for (int i = 0; i < this.count; i++)
+                        if (this.root(i) == root) capacity += this.members[i].size();
                     this.targets[root].members.ensureCapacity(capacity);
                     splits++;
                 }
@@ -598,10 +634,11 @@ public final class PipeGraph {
             this.original.dirty = false;
             this.original.topologyVersion++;
             listener.topology(this.original);
-            for (final Network target : this.targets) if (target != null) {
-              target.dirty = false;
-              listener.topology(target);
-          }
+            for (final Network target : this.targets)
+                if (target != null) {
+                    target.dirty = false;
+                    listener.topology(target);
+                }
             return true;
         }
     }

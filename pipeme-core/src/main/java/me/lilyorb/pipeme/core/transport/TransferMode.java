@@ -1,7 +1,10 @@
 package me.lilyorb.pipeme.core.transport;
 
 public enum TransferMode {
-    ROUND_ROBIN, NEAREST, FURTHEST, RANDOM;
+    ROUND_ROBIN,
+    NEAREST,
+    FURTHEST,
+    RANDOM;
 
     public TransferMode next() {
         return values()[(this.ordinal() + 1) % values().length];

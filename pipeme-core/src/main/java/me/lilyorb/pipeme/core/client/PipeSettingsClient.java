@@ -17,11 +17,13 @@ public final class PipeSettingsClient {
     public static void setup(final FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             if (!PipeCore.menusConfigured()) return;
-            MenuScreens.register(PipeCore.settingsMenu(),PipeSettingsScreen::new);
+            MenuScreens.register(PipeCore.settingsMenu(), PipeSettingsScreen::new);
             me.lilyorb.pipeme.core.client.WrenchScreen.register(PipeCore.wrenchMenu());
         });
     }
     public static void update(final PipeSettingsPackets.State state) {
-        if (Minecraft.getInstance().screen instanceof final PipeSettingsScreen screen && screen.getMenu().containerId == state.menu()) screen.sync(state);
+        if (Minecraft.getInstance().screen instanceof final PipeSettingsScreen screen
+                && screen.getMenu().containerId == state.menu())
+            screen.sync(state);
     }
 }

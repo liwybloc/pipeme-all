@@ -1,17 +1,15 @@
 package me.lilyorb.pipeme.core.wireless;
 
-import me.lilyorb.pipeme.core.wireless.TeamAccess;
-import me.lilyorb.pipeme.core.wireless.ChannelKey;
-import me.lilyorb.pipeme.core.wireless.WirelessFabric;
-
-import me.lilyorb.pipeme.core.routing.VisualRouting;
-
-import me.lilyorb.pipeme.core.PipeConfig;
 import me.lilyorb.pipeme.core.CoreContent;
+import me.lilyorb.pipeme.core.PipeConfig;
 import me.lilyorb.pipeme.core.block.PipeBlock;
 import me.lilyorb.pipeme.core.item.PipeUpgrade;
 import me.lilyorb.pipeme.core.network.PipeManager;
+import me.lilyorb.pipeme.core.routing.VisualRouting;
 import me.lilyorb.pipeme.core.transport.PipeRate;
+import me.lilyorb.pipeme.core.wireless.ChannelKey;
+import me.lilyorb.pipeme.core.wireless.TeamAccess;
+import me.lilyorb.pipeme.core.wireless.WirelessFabric;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -21,14 +19,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.items.ItemStackHandler;
-import net.minecraft.world.item.ItemStack;
 
-public final class WirelessPipeEntity extends me.lilyorb.pipeme.core.network.ConduitEntity implements MenuProvider, me.lilyorb.pipeme.core.wireless.WirelessBridge, me.lilyorb.pipeme.core.wireless.WirelessMenuAccess, me.lilyorb.pipeme.core.network.PipeWirelessAccess {
-    private final me.lilyorb.pipeme.core.wireless.WirelessChannelState channelState = new me.lilyorb.pipeme.core.wireless.WirelessChannelState(this::changed);
+public final class WirelessPipeEntity extends me.lilyorb.pipeme.core.network.ConduitEntity
+        implements MenuProvider, me.lilyorb.pipeme.core.wireless.WirelessBridge,
+                   me.lilyorb.pipeme.core.wireless.WirelessMenuAccess,
+                   me.lilyorb.pipeme.core.network.PipeWirelessAccess {
+    private final me.lilyorb.pipeme.core.wireless.WirelessChannelState channelState =
+            new me.lilyorb.pipeme.core.wireless.WirelessChannelState(this::changed);
     private final ItemStackHandler upgrade = new ItemStackHandler(1) {
         @Override
         public int getSlotLimit(final int slot) {
@@ -36,7 +38,8 @@ public final class WirelessPipeEntity extends me.lilyorb.pipeme.core.network.Con
         }
         @Override
         public boolean isItemValid(final int slot, final ItemStack stack) {
-            return stack.getItem() instanceof final PipeUpgrade item && (!item.tier().infinite() || PipeConfig.INFINITY.get());
+            return stack.getItem() instanceof final PipeUpgrade item
+                    && (!item.tier().infinite() || PipeConfig.INFINITY.get());
         }
         @Override
         protected void onContentsChanged(final int slot) {
@@ -59,8 +62,12 @@ public final class WirelessPipeEntity extends me.lilyorb.pipeme.core.network.Con
         return this.upgrade;
     }
     public PipeRate tier() {
-        if (this.getBlockState().getBlock() instanceof final me.lilyorb.pipeme.core.block.PipeBlock pipe && pipe.universal()) return pipe.tier().enabled(PipeConfig.INFINITY.get());
-        return this.upgrade.getStackInSlot(0).getItem() instanceof final PipeUpgrade item ? item.tier().enabled(PipeConfig.INFINITY.get()) : PipeManager.platform().rate(0);
+        if (this.getBlockState().getBlock() instanceof final me.lilyorb.pipeme.core.block.PipeBlock pipe
+                && pipe.universal())
+            return pipe.tier().enabled(PipeConfig.INFINITY.get());
+        return this.upgrade.getStackInSlot(0).getItem() instanceof final PipeUpgrade item
+                ? item.tier().enabled(PipeConfig.INFINITY.get())
+                : PipeManager.platform().rate(0);
     }
     @Override
     public boolean routeActive() {
@@ -86,11 +93,12 @@ public final class WirelessPipeEntity extends me.lilyorb.pipeme.core.network.Con
     }
     @Override
     public void configure(final ServerPlayer player, final String key, final boolean privateChannel) {
-        this.channelState.configure(player,key,privateChannel);
+        this.channelState.configure(player, key, privateChannel);
     }
     private void changed() {
         if (this.level instanceof final ServerLevel server) {
-            me.lilyorb.pipeme.core.routing.VisualRouting.invalidate(server,PipeManager.get(server).wirelessNetwork(this.worldPosition));
+            me.lilyorb.pipeme.core.routing.VisualRouting.invalidate(
+                    server, PipeManager.get(server).wirelessNetwork(this.worldPosition));
             WirelessFabric.invalidate(server.getServer());
             PipeManager.get(server).neighbor(this.worldPosition);
             PipeManager.get(server).nudge(this.worldPosition);
@@ -110,9 +118,9 @@ public final class WirelessPipeEntity extends me.lilyorb.pipeme.core.network.Con
     public void onLoad() {
         super.onLoad();
         if (this.level instanceof final ServerLevel server) {
-          WirelessFabric.get(server.getServer()).add(this);
-          PipeManager.get(server).queue(this.worldPosition);
-      }
+            WirelessFabric.get(server.getServer()).add(this);
+            PipeManager.get(server).queue(this.worldPosition);
+        }
     }
     @Override
     public void setRemoved() {
@@ -141,15 +149,22 @@ public final class WirelessPipeEntity extends me.lilyorb.pipeme.core.network.Con
         return this.channelState.scopeLabel();
     }
     public void writeMenu(final FriendlyByteBuf buffer) {
-        buffer.writeBlockPos(this.worldPosition); buffer.writeUtf(this.key(),64);
-        buffer.writeBoolean(this.scope().kind() != ChannelKey.Kind.PUBLIC); buffer.writeUtf(this.scopeLabel(),128);
+        buffer.writeBlockPos(this.worldPosition);
+        buffer.writeUtf(this.key(), 64);
+        buffer.writeBoolean(this.scope().kind() != ChannelKey.Kind.PUBLIC);
+        buffer.writeUtf(this.scopeLabel(), 128);
+        final java.util.List<String> locations = WirelessFabric.locations(((ServerLevel) this.level).getServer(), this);
+        buffer.writeVarInt(locations.size());
+        for (final String location : locations)
+            buffer.writeUtf(location, 256);
     }
     @Override
     public Component getDisplayName() {
         return this.getBlockState().getBlock().getName();
     }
     @Override
-    public AbstractContainerMenu createMenu(final int id, final Inventory inventory, final net.minecraft.world.entity.player.Player player) {
+    public AbstractContainerMenu createMenu(
+            final int id, final Inventory inventory, final net.minecraft.world.entity.player.Player player) {
         return new me.lilyorb.pipeme.core.wireless.WirelessMenu(id, inventory, this);
     }
 }
